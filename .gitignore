@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Environment and secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Generated build output
+.next/
+out/
+frontend/public/css/styles.css
+*.tsbuildinfo
+
+# Local generated data
+data/backups/
+data/audit.log
+
+# Runtime user data (never commit account or inquiry details)
+data/users.json
+data/pending-signups.json
+data/inquiries.json
+
+# Logs and OS/editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Backend uploads (if stored locally during development)
+backend/uploads/

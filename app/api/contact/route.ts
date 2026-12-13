@@ -1,0 +1,49 @@
+import { NextResponse } from "next/server";
+import { createInquiry, loadSettings } from "@/lib/server/data";
+import { audit } from "@/lib/server/audit";
+import { rateLimit } from "@/lib/server/rateLimit";
+import { getCurrentUser } from "@/lib/server/users";
+
+export const runtime = "nodejs";
+
+export async function POST(req: Request) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = rateLimit(`contact:${ip}`, { windowMs: 10 * 60 * 1000, max: 5 });
+  if (!rl.ok) {
+    return NextResponse.json({ ok: false, errors: { form: "Too many requests. Please try again later." } }, { status: 429, headers: { "Retry-After": "600" } });
+  }
+
+  const user = getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, errors: { form: "Please sign in or create an account to send an inquiry." } },
+      { status: 401 }
+    );
+  }
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, errors: { form: "Invalid request." } }, { status: 400 });
+  }
+
+  // ensure settings loaded (also validates env wiring) - not required but cheap
+  loadSettings();
+  const result = await createInquiry(body || {}, {
+    ip,
+    userAgent: req.headers.get("user-agent") || "",
+    userId: user.id,
+    accountEmail: user.email,
+  });
+  if ((result as any).spam) {
+    audit("inquiry.spam_blocked", { ip, userId: user.id });
+    return NextResponse.json({ ok: true });
+  }
+  if ((result as any).errors) {
+    return NextResponse.json({ ok: false, errors: (result as any).errors }, { status: 422 });
+  }
+  const inquiry = (result as any).inquiry;
+  audit("inquiry.saved", { id: inquiry.id, propertySlug: inquiry.propertySlug, ip, userId: user.id });
+  return NextResponse.json({ ok: true, id: inquiry.id });
+}
