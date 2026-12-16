@@ -86,6 +86,23 @@ Admins can write a free-form description (line breaks preserved) and add any num
 
 Listing photos can be added in bulk and removed individually from the listing editor. The first remaining photo is the cover. Removed uploads are deleted from `frontend/public/uploads/` once no other listing uses them. Public listing pages show photos in a fixed-size slider with thumbnails, a counter, keyboard arrows, and a full-size view.
 
+The public properties page shows **9 listings per page** with previous/next controls, numbered pages, and filters preserved while paginating. It also supports sorting, removable active-filter chips, and a map view.
+
+### Discovery and comparisons
+
+- Signed-in visitors can save properties with the heart control; saved listings appear at `/account`.
+- Visitors can add up to three listings to a comparison tray and review them side by side at `/compare`.
+- Property pages show similar listings and a browser-local **recently viewed** strip. Server-side view counts feed the admin analytics.
+- Listings can include a video tour (YouTube/Vimeo/direct file or local upload) and separate floor-plan images.
+- Public pages have an English/Bangla switch stored in a cookie; translated navigation, filters, property cards, and detail labels follow the selection.
+- SEO basics include per-property metadata/Open Graph data, `sitemap.xml`, `robots.txt`, and a shared social image.
+
+### Admin analytics and notifications
+
+The admin dashboard includes listing/inquiry counts, a lead pipeline, popular listings by inquiries and views, saved/view totals, and cards showing recent notification and audit activity. **Admin → Notifications** shows the local outbox, and **Admin → Audit viewer** supports search and event filtering over `backend/data/audit.log`.
+
+New inquiries, admin replies, and customer replies queue email and WhatsApp records. Without a provider these remain in `backend/data/notifications.json`; set `NOTIFICATION_WEBHOOK_URL` to POST each queued record to an external webhook and record its delivery status.
+
 ### Production email
 
 `backend/server/users.ts` logs verification codes locally. Before production, connect an email provider (SMTP, Resend, SES, etc.) inside the signup code path and remove the development code response. The development response is only exposed when `NODE_ENV !== "production"`.
@@ -100,6 +117,9 @@ Listing photos can be added in bulk and removed individually from the listing ed
 | `backend/data/users.json` | Customer accounts (scrypt password hashes) |
 | `backend/data/pending-signups.json` | Temporary unverified signup records |
 | `backend/data/audit.log` | Local auth/admin/audit events (ignored by git) |
+| `backend/data/favorites.json` | Per-user saved property slugs (ignored by git) |
+| `backend/data/views.json` | Property view counters (ignored by git) |
+| `backend/data/notifications.json` | Local notification outbox (ignored by git) |
 
 Backups are written to the OS temp directory by default (`/tmp/property-site-backups` on Linux, override with `BACKUP_DIR`).
 
@@ -110,6 +130,7 @@ Copy `frontend/.env.example` to `frontend/.env` and set values. Important keys:
 - `SESSION_SECRET` (long random value)
 - `ADMIN_EMAIL` + `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`)
 - `SITE_URL`, `WHATSAPP_NUMBER`, `PHONE_NUMBER`
+- `NOTIFICATION_WEBHOOK_URL` (optional external delivery for the notification outbox)
 - SMTP/DB/Cloudinary placeholders are present for future wiring
 
 ## Security notes
@@ -119,7 +140,7 @@ Copy `frontend/.env.example` to `frontend/.env` and set values. Important keys:
 - Signup verification codes are HMAC-hashed with expiry and attempt limits.
 - Customer inquiry access is ownership-checked by user ID/email.
 - Inquiries and signup endpoints are rate-limited.
-- Image uploads are validated by extension/MIME and magic bytes.
+- Image and video uploads are validated by size/type and magic bytes.
 - Security headers are set in `frontend/middleware.ts`.
 - No secrets are committed; `.env` files are ignored.
 

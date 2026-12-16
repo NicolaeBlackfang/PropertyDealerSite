@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { requireAdmin } from "@backend/server/auth";
-import { loadAdminInquiries, loadProperties, loadSettings } from "@backend/server/data";
+import { loadAdminInquiries, loadProperties, loadSettings, propertyForView } from "@backend/server/data";
+import { countFavorites } from "@backend/server/favorites";
+import { listNotifications } from "@backend/server/notifications";
+import { readAudit } from "@backend/server/audit";
+import { topViewed } from "@backend/server/views";
 import { coverImage, formatPrice } from "@shared/format";
 
 function relativeTime(iso?: string) {
@@ -66,7 +70,7 @@ function StatIcon({ name, className }: { name: string; className?: string }) {
 
 export default function DashboardPage() {
   requireAdmin();
-  const properties = loadProperties();
+  const properties = loadProperties().map(propertyForView);
   const settings = loadSettings();
   const inquiries = loadAdminInquiries()
     .map((i: any) => ({ status: "new", ...i }))
@@ -91,6 +95,26 @@ export default function DashboardPage() {
     { label: "Rented", value: properties.filter((p) => p.status === "rented").length, bar: "bg-indigo-500" },
     { label: "Hidden", value: properties.filter((p) => p.status === "hidden").length, bar: "bg-slate-400" },
   ];
+
+  const inquiryBySlug = new Map<string, number>();
+  for (const inquiry of inquiries) {
+    if (!inquiry.propertySlug) continue;
+    inquiryBySlug.set(inquiry.propertySlug, (inquiryBySlug.get(inquiry.propertySlug) || 0) + 1);
+  }
+  const popular = properties
+    .map((property) => ({
+      property,
+      inquiries: inquiryBySlug.get(property.slug) || 0,
+      views: Number(property.viewCount || 0),
+    }))
+    .sort((a, b) => b.inquiries - a.inquiries || b.views - a.views || b.property.id - a.property.id)
+    .slice(0, 5);
+  const engaged = inquiries.filter((i: any) => i.status !== "new").length;
+  const responseRate = inquiries.length ? Math.round((engaged / inquiries.length) * 100) : 0;
+  const savedCount = countFavorites();
+  const totalViews = topViewed(500).reduce((sum, [, count]) => sum + count, 0);
+  const notifications = listNotifications(6);
+  const auditEntries = readAudit({ limit: 6 });
 
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -209,6 +233,137 @@ export default function DashboardPage() {
             </div>
           </section>
         </div>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Lead pipeline</h2>
+              <p className="text-xs text-slate-500">Where inquiries stand right now</p>
+            </div>
+            <Link href="/admin/inquiries" className="text-sm font-medium text-brand hover:text-brand-dark">Open →</Link>
+          </div>
+          <div className="mt-5 grid grid-cols-3 gap-3">
+            {[
+              { label: "New", value: inquiries.filter((i: any) => i.status === "new").length, tone: "text-amber-700 bg-amber-50" },
+              { label: "Contacted", value: inquiries.filter((i: any) => i.status === "contacted").length, tone: "text-sky-700 bg-sky-50" },
+              { label: "Closed", value: inquiries.filter((i: any) => i.status === "closed").length, tone: "text-slate-700 bg-slate-100" },
+            ].map((row) => (
+              <div key={row.label} className={`rounded-xl p-3 ${row.tone}`}>
+                <p className="text-xs font-medium uppercase tracking-wide opacity-80">{row.label}</p>
+                <p className="mt-1 text-2xl font-semibold">{row.value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>Leads with a reply</span>
+              <span>{responseRate}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-teal-500" style={{ width: `${responseRate}%` }} />
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-sm">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Saved by visitors</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">{savedCount}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Property views</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">{totalViews}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Most engaging listings</h2>
+              <p className="text-xs text-slate-500">Ranked by inquiries, then page views</p>
+            </div>
+            <Link href="/admin/listings" className="text-sm font-medium text-brand hover:text-brand-dark">Manage →</Link>
+          </div>
+          <div className="mt-4 space-y-3">
+            {popular.length ? (
+              popular.map(({ property, inquiries: count, views }, index) => (
+                <Link
+                  key={property.id}
+                  href={`/admin/listings/${property.id}/edit`}
+                  className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-2.5 transition hover:border-brand/30 hover:bg-white"
+                >
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-900 text-xs font-bold text-white">{index + 1}</span>
+                  <img src={coverImage(property.images)} alt="" className="h-11 w-14 shrink-0 rounded-lg object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-slate-900">{property.title}</span>
+                    <span className="block truncate text-xs text-slate-500">{property.location}</span>
+                  </span>
+                  <span className="text-right text-xs text-slate-500">
+                    <span className="block font-semibold text-brand">{count} inquiries</span>
+                    <span>{views} views</span>
+                  </span>
+                </Link>
+              ))
+            ) : (
+              <p className="py-6 text-center text-sm text-slate-500">No listings yet.</p>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="font-semibold text-slate-900">Notification outbox</h2>
+              <p className="text-xs text-slate-500">Queued email/WhatsApp messages from inquiries and replies</p>
+            </div>
+            <Link href="/admin/notifications" className="text-sm font-medium text-brand hover:text-brand-dark">View all →</Link>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {notifications.length ? (
+              notifications.map((item) => (
+                <li key={item.id} className="flex items-start gap-3 px-5 py-3">
+                  <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${item.status === "sent" ? "bg-emerald-500" : item.status === "failed" ? "bg-rose-500" : "bg-amber-400"}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-slate-900">{item.subject}</p>
+                    <p className="truncate text-xs text-slate-500">{item.channel} → {item.to || "team"} · {item.status}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-slate-400">{relativeTime(item.createdAt)}</span>
+                </li>
+              ))
+            ) : (
+              <li className="px-5 py-8 text-center text-sm text-slate-500">No notifications queued yet.</li>
+            )}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="font-semibold text-slate-900">Recent activity</h2>
+              <p className="text-xs text-slate-500">Latest audited admin/auth events</p>
+            </div>
+            <Link href="/admin/audit" className="text-sm font-medium text-brand hover:text-brand-dark">Audit viewer →</Link>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {auditEntries.length ? (
+              auditEntries.map((entry, index) => (
+                <li key={`${entry.ts}-${index}`} className="flex items-start gap-3 px-5 py-3">
+                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-teal-500" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-slate-900">{entry.event}</p>
+                    <p className="truncate text-xs text-slate-500">{JSON.stringify(entry.details)}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-slate-400">{relativeTime(entry.ts)}</span>
+                </li>
+              ))
+            ) : (
+              <li className="px-5 py-8 text-center text-sm text-slate-500">No audit events yet.</li>
+            )}
+          </ul>
+        </section>
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">

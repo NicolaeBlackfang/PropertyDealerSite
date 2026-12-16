@@ -4,18 +4,20 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { PropertyCard } from "@/components/site/PropertyCard";
 import { loadProperties, loadSettings, propertyForView } from "@backend/server/data";
 import { getCurrentUser } from "@backend/server/users";
+import { getLang } from "@backend/server/language";
 import { whatsappLink } from "@shared/format";
 
 export default function HomePage() {
   const settings = loadSettings();
   const user = getCurrentUser();
+  const lang = getLang();
   const featured = loadProperties().filter((p) => p.featured && p.status !== "hidden").map(propertyForView).slice(0, 6);
   const services = (settings.services || []).slice(0, 3);
   const types = ["apartment", "house", "plot", "commercial"];
 
   return (
     <>
-      <SiteHeader settings={settings} user={user} />
+      <SiteHeader settings={settings} user={user} lang={lang} />
       <main id="main">
         <section className="relative overflow-hidden bg-slate-950 text-white">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(20,184,166,0.28),_transparent_35%),radial-gradient(circle_at_bottom_left,_rgba(15,118,110,0.35),_transparent_40%)]" />
@@ -75,7 +77,7 @@ export default function HomePage() {
             </div>
             {featured.length ? (
               <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {featured.map((p) => <PropertyCard key={p.id} property={p} />)}
+                {featured.map((p) => <PropertyCard key={p.id} property={p} lang={lang} />)}
               </div>
             ) : (
               <div className="mt-10 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
@@ -136,7 +138,7 @@ export default function HomePage() {
           </div>
         </section>
       </main>
-      <SiteFooter settings={settings} />
+      <SiteFooter settings={settings} lang={lang} />
     </>
   );
 }

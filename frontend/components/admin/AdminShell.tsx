@@ -18,6 +18,8 @@ const groups = [
     label: "Configuration",
     items: [
       { href: "/admin/settings", label: "Site settings", icon: "sliders" },
+      { href: "/admin/notifications", label: "Notifications", icon: "chat" },
+      { href: "/admin/audit", label: "Audit viewer", icon: "grid" },
       { href: "/", label: "View website", icon: "arrow" },
     ],
   },

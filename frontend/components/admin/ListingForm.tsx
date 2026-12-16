@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveListingAction } from "@/app/admin/actions";
-import type { Property, PropertyDetail, PropertyImage } from "@shared/types";
+import type { Property, PropertyDetail, PropertyImage, PropertyMedia } from "@shared/types";
 
 const QUICK_DETAILS = [
   "Floor",
@@ -51,7 +51,30 @@ export function ListingForm({ property }: { property?: Property }) {
       })
       .filter(Boolean) as PropertyImage[];
   }, [p]);
+  const existingVideos = useMemo<PropertyMedia[]>(() => {
+    const list: any[] = Array.isArray(p?.videos) ? (p.videos as any[]) : [];
+    return list
+      .map((video, index) => {
+        if (!video) return null;
+        const raw = typeof video === "string" ? { url: video } : video;
+        return { ...raw, id: raw.id || `existing-video-${index}`, url: raw.url, label: raw.label || `Video ${index + 1}` };
+      })
+      .filter(Boolean) as PropertyMedia[];
+  }, [p]);
+  const existingPlans = useMemo<PropertyImage[]>(() => {
+    const list: any[] = Array.isArray(p?.floorPlans) ? (p.floorPlans as any[]) : [];
+    return list
+      .map((plan, index) => {
+        if (!plan) return null;
+        if (typeof plan === "string") return { id: `existing-plan-${index}`, url: plan, thumbUrl: plan, alt: `${p?.title || ""} floor plan` };
+        return { ...plan, id: plan.id || `existing-plan-${index}`, url: plan.url, thumbUrl: plan.thumbUrl || plan.url };
+      })
+      .filter(Boolean) as PropertyImage[];
+  }, [p]);
+
   const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [removedVideos, setRemovedVideos] = useState<Set<string>>(new Set());
+  const [removedPlans, setRemovedPlans] = useState<Set<string>>(new Set());
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [featured, setFeatured] = useState(Boolean(p?.featured));
@@ -83,6 +106,24 @@ export function ListingForm({ property }: { property?: Property }) {
 
   function toggleRemove(id: string) {
     setRemoved((ids) => {
+      const next = new Set(ids);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleRemoveVideo(id: string) {
+    setRemovedVideos((ids) => {
+      const next = new Set(ids);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleRemovePlan(id: string) {
+    setRemovedPlans((ids) => {
       const next = new Set(ids);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -280,7 +321,97 @@ export function ListingForm({ property }: { property?: Property }) {
         <input id="mapEmbedUrl" name="mapEmbedUrl" className="field" defaultValue={p?.mapEmbedUrl || ""} placeholder="https://www.google.com/maps/embed?pb=…" />
       </Card>
 
-      <Card title="Images" description="JPG, PNG, WebP, GIF, or AVIF · max 8MB each · up to 30 images.">
+      <Card title="Video tour" description="Add a YouTube/Vimeo link, a direct video URL, or upload a short local video.">
+        <div>
+          <label className="label" htmlFor="videoUrl">Video URL (optional)</label>
+          <input id="videoUrl" name="videoUrl" className="field" defaultValue={p?.videoUrl || ""} placeholder="https://www.youtube.com/watch?v=… or /uploads/tour.mp4" />
+          <p className="mt-1 text-xs text-slate-500">Direct files should be MP4, WebM, or MOV. Local uploads are limited to 50MB each.</p>
+        </div>
+
+        {existingVideos.length ? (
+          <div className="mt-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current videos</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {existingVideos.map((video) => {
+                const isRemoved = removedVideos.has(video.id || "");
+                return (
+                  <div key={video.id || video.url} className={`flex items-center gap-3 rounded-xl border p-2.5 ${isRemoved ? "border-red-200 bg-red-50/50 opacity-60" : "border-slate-200 bg-slate-50/60"}`}>
+                    <span className="grid h-10 w-14 shrink-0 place-items-center rounded-lg bg-slate-900 text-white">
+                      <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7-11-7Z" /></svg>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-slate-800">{video.label || "Video"}</span>
+                      <a href={video.url} target="_blank" rel="noopener" className="block truncate text-xs text-brand">Open file</a>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleRemoveVideo(video.id || "")}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${isRemoved ? "bg-white text-slate-700 ring-1 ring-slate-200" : "bg-red-600 text-white hover:bg-red-700"}`}
+                    >
+                      {isRemoved ? "Undo" : "Remove"}
+                    </button>
+                    {isRemoved ? <input type="hidden" name="removeVideo" value={video.id || video.url} /> : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-brand/50 hover:bg-brand/5">
+          <span className="text-sm font-medium text-slate-700">Add video files</span>
+          <span className="mt-0.5 text-xs text-slate-500">MP4, WebM, or MOV · up to 50MB each · max 6 videos</span>
+          <input
+            id="newVideos"
+            name="newVideos"
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime,video/x-m4v"
+            multiple
+            className="sr-only"
+          />
+        </label>
+      </Card>
+
+      <Card title="Floor plans" description="Upload floor-plan images. They appear in a separate gallery on the public listing.">
+        {existingPlans.length ? (
+          <div className="mb-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current floor plans</p>
+            <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+              {existingPlans.map((plan) => {
+                const isRemoved = removedPlans.has(plan.id || "");
+                return (
+                  <div key={plan.id || plan.url} className={`relative overflow-hidden rounded-xl border ${isRemoved ? "border-red-200 opacity-60" : "border-slate-200"}`}>
+                    <img src={plan.url} alt={plan.alt || "Floor plan"} className="h-24 w-full bg-white object-contain sm:h-28" />
+                    <button
+                      type="button"
+                      onClick={() => toggleRemovePlan(plan.id || "")}
+                      className={`absolute inset-x-2 bottom-2 rounded-lg px-2 py-1.5 text-xs font-semibold shadow-sm ${isRemoved ? "bg-white text-slate-700" : "bg-red-600 text-white hover:bg-red-700"}`}
+                    >
+                      {isRemoved ? "Undo remove" : "Remove"}
+                    </button>
+                    {isRemoved ? <input type="hidden" name="removeFloorPlan" value={plan.id || plan.url} /> : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-brand/50 hover:bg-brand/5">
+          <span className="text-sm font-medium text-slate-700">Add floor plans</span>
+          <span className="mt-0.5 text-xs text-slate-500">JPG, PNG, WebP, GIF, or AVIF · max 8MB each · up to 10 plans</span>
+          <input
+            id="newFloorPlans"
+            name="newFloorPlans"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+            multiple
+            className="sr-only"
+          />
+        </label>
+      </Card>
+
+      <Card title="Images" description="JPG, PNG, WebP, GIF, or AVIF · max 8MB each · up to 30 images total (20 per upload).">
         {existing.length ? (
           <div className="mb-5">
             <div className="flex items-center justify-between gap-3">

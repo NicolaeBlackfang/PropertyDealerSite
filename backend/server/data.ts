@@ -1,8 +1,9 @@
 import { FILES, readJson, writeJson, updateJson } from "./store";
 import { isValidHttpUrl, safeText, slugify } from "../../shared/text";
 import { stableImageId, uid } from "./ids";
-import type { Inquiry, InquiryMessage, Property, PropertyDetail, PropertyImage, Settings } from "../../shared/types";
+import type { Inquiry, InquiryMessage, Property, PropertyDetail, PropertyImage, PropertyMedia, Settings } from "../../shared/types";
 import { PORT } from "./config";
+import { loadViews } from "./views";
 import fs from "fs";
 
 /** Closed-and-deleted inquiries stay visible to the customer for this long. */
@@ -74,9 +75,46 @@ export function normalizePropertyImages(images: any, fallbackAlt: string): Prope
     }) as PropertyImage[];
 }
 
+function safeMediaUrl(value: unknown): string {
+  const url = safeText(value, 1000);
+  if (!url) return "";
+  if (url.startsWith("/uploads/") && !url.includes("..")) return url;
+  return isValidHttpUrl(url) ? url : "";
+}
+
+export function normalizePropertyMedia(input: any, fallbackLabel = ""): PropertyMedia[] {
+  const list = Array.isArray(input) ? input : input ? [input] : [];
+  const used = new Set<string>();
+  return list
+    .map((item, index) => {
+      if (!item) return null;
+      const raw = typeof item === "string" ? { url: item } : item;
+      const url = safeMediaUrl(raw.url || raw.src);
+      if (!url) return null;
+      const fromUrl = url.match(/^\/uploads\/([A-Za-z0-9._-]+)$/)?.[1] || "";
+      const file = safeText(raw.file, 300) || fromUrl || undefined;
+      let id = safeText(raw.id, 120) || stableImageId((file || url) + "::" + index);
+      if (used.has(id)) id = stableImageId(id + "::" + index);
+      used.add(id);
+      return {
+        id,
+        url,
+        ...(file ? { file } : {}),
+        ...(safeText(raw.label, 120) || fallbackLabel ? { label: safeText(raw.label, 120) || fallbackLabel } : {}),
+      } as PropertyMedia;
+    })
+    .filter(Boolean) as PropertyMedia[];
+}
+
 export function loadProperties(): Property[] {
   const props = readJson<Property[]>(FILES.properties, []);
-  return (Array.isArray(props) ? props : []).map((p) => ({ ...p, images: normalizePropertyImages(p.images, p.title) }));
+  return (Array.isArray(props) ? props : []).map((p) => ({
+    ...p,
+    images: normalizePropertyImages(p.images, p.title),
+    videos: normalizePropertyMedia(p.videos, p.title),
+    floorPlans: normalizePropertyImages(p.floorPlans, `${p.title} floor plan`),
+    videoUrl: safeMediaUrl(p.videoUrl) || undefined,
+  }));
 }
 
 export function saveProperties(list: Property[]) {
@@ -84,20 +122,50 @@ export function saveProperties(list: Property[]) {
 }
 
 export function propertyForView(p: Property): Property {
-  return { ...p, images: normalizePropertyImages(p.images, p.title) };
+  const views = loadViews();
+  return {
+    ...p,
+    images: normalizePropertyImages(p.images, p.title),
+    videos: normalizePropertyMedia(p.videos, p.title),
+    floorPlans: normalizePropertyImages(p.floorPlans, `${p.title} floor plan`),
+    videoUrl: safeMediaUrl(p.videoUrl) || undefined,
+    viewCount: views[p.slug] || p.viewCount || 0,
+  };
 }
 
 export function filterProperties(list: Property[], q: Record<string, string | undefined>) {
   const location = (q.location || "").trim().toLowerCase();
   const min = Number(q.min) || 0;
   const max = Number(q.max) || Infinity;
+  const hasMap = q.hasMap === "1" || q.hasMap === "true";
   return list.filter((p) =>
     (!q.purpose || p.purpose === q.purpose) &&
     (!q.type || p.type === q.type) &&
     (!location || (p.location || "").toLowerCase().includes(location)) &&
+    (!hasMap || Boolean(safeMediaUrl(p.mapEmbedUrl))) &&
     Number(p.price || 0) >= min &&
     Number(p.price || 0) <= max
   );
+}
+
+export type PropertySort = "newest" | "price-low" | "price-high" | "area-high" | "";
+
+export function sortProperties(list: Property[], sort: PropertySort | string | undefined): Property[] {
+  const copy = [...list];
+  switch (sort) {
+    case "price-low":
+      return copy.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+    case "price-high":
+      return copy.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+    case "area-high":
+      return copy.sort((a, b) => Number(b.areaSqft || 0) - Number(a.areaSqft || 0));
+    case "newest":
+      return copy.sort((a, b) =>
+        String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || Number(b.id) - Number(a.id),
+      );
+    default:
+      return copy;
+  }
 }
 
 export function normalizeInquiry(raw: Inquiry): Inquiry {
@@ -248,6 +316,7 @@ export function parseListingBody(body: any, existing?: Property | null) {
   const details = normalizePropertyDetails(body.details);
   const areaUnit = safeText(body.areaUnit, 20) || existing?.areaUnit || "sqft";
   const mapEmbedUrl = safeText(body.mapEmbedUrl, 1000);
+  const videoUrl = safeText(body.videoUrl, 1000);
   const status = safeText(body.status, 30) || "available";
   const featured = body.featured === "1" || body.featured === "on" || body.featured === true;
   const currency = safeText(body.currency, 10) || existing?.currency || "BDT";
@@ -265,10 +334,11 @@ export function parseListingBody(body: any, existing?: Property | null) {
   if (!allowedStatus.includes(status)) errors.status = "Select a valid status.";
   if (!allowedAreaUnits.includes(areaUnit)) errors.areaUnit = "Select a valid area unit.";
   if (!isValidHttpUrl(mapEmbedUrl)) errors.mapEmbedUrl = "Enter a valid URL.";
+  if (videoUrl && !safeMediaUrl(videoUrl)) errors.videoUrl = "Enter a valid video URL.";
 
   return {
     errors,
-    data: { title, type, purpose, price: (price ?? 0) as number, currency, location, areaSqft, areaUnit, bedrooms, bathrooms, description, details, mapEmbedUrl, status, featured },
+    data: { title, type, purpose, price: (price ?? 0) as number, currency, location, areaSqft, areaUnit, bedrooms, bathrooms, description, details, mapEmbedUrl, videoUrl, status, featured },
   };
 }
 

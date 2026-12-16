@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createInquiry, loadSettings } from "@backend/server/data";
+import { notifyNewInquiry } from "@backend/server/notifications";
 import { audit } from "@backend/server/audit";
 import { rateLimit } from "@backend/server/rateLimit";
 import { getCurrentUser } from "@backend/server/users";
@@ -26,8 +27,7 @@ export async function handleContactPost(req: Request) {
     return NextResponse.json({ ok: false, errors: { form: "Invalid request." } }, { status: 400 });
   }
 
-  // ensure settings loaded (also validates env wiring) - not required but cheap
-  loadSettings();
+  const settings = loadSettings();
   const result = await createInquiry(body || {}, {
     ip,
     userAgent: req.headers.get("user-agent") || "",
@@ -43,5 +43,7 @@ export async function handleContactPost(req: Request) {
   }
   const inquiry = (result as any).inquiry;
   audit("inquiry.saved", { id: inquiry.id, propertySlug: inquiry.propertySlug, ip, userId: user.id });
+  const sent = await notifyNewInquiry(inquiry, settings);
+  audit("notification.queued", { inquiry: inquiry.id, count: sent.length, channels: sent.map((n) => n.channel) });
   return NextResponse.json({ ok: true, id: inquiry.id });
 }

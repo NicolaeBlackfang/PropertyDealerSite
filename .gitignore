@@ -25,6 +25,9 @@ backend/data/audit.log
 backend/data/users.json
 backend/data/pending-signups.json
 backend/data/inquiries.json
+backend/data/favorites.json
+backend/data/views.json
+backend/data/notifications.json
 
 # Logs and OS/editor files
 *.log

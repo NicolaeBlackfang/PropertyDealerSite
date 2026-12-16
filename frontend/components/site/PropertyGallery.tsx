@@ -5,7 +5,7 @@ import type { PropertyImage } from "@shared/types";
 
 type GalleryImage = Pick<PropertyImage, "url" | "thumbUrl" | "alt">;
 
-export function PropertyGallery({ images, title }: { images: GalleryImage[]; title: string }) {
+export function PropertyGallery({ images, title, contain = false }: { images: GalleryImage[]; title: string; contain?: boolean }) {
   const photos = images.filter((image) => Boolean(image?.url));
   const [index, setIndex] = useState(0);
   const [lightbox, setLightbox] = useState(false);
@@ -42,12 +42,12 @@ export function PropertyGallery({ images, title }: { images: GalleryImage[]; tit
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-sm">
+      <div className={`relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200 shadow-sm ${contain ? "bg-white" : "bg-slate-900"}`}>
         <img
           key={current.url}
           src={current.url}
           alt={current.alt || title}
-          className="h-full w-full object-cover"
+          className={`h-full w-full ${contain ? "object-contain" : "object-cover"}`}
           draggable={false}
         />
 
@@ -104,7 +104,7 @@ export function PropertyGallery({ images, title }: { images: GalleryImage[]; tit
                   : "border-transparent opacity-70 hover:opacity-100"
               }`}
             >
-              <img src={photo.thumbUrl || photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+              <img src={photo.thumbUrl || photo.url} alt="" loading="lazy" className={`h-full w-full ${contain ? "bg-white object-contain" : "object-cover"}`} />
             </button>
           ))}
         </div>

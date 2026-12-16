@@ -2,6 +2,7 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { loadSettings } from "@backend/server/data";
 import { getCurrentUser } from "@backend/server/users";
+import { getLang } from "@backend/server/language";
 import { whatsappLink } from "@shared/format";
 import Link from "next/link";
 
@@ -10,10 +11,11 @@ export const metadata = { title: "Services" };
 export default function ServicesPage() {
   const settings = loadSettings();
   const user = getCurrentUser();
+  const lang = getLang();
   const services = settings.services || [];
   return (
     <>
-      <SiteHeader settings={settings} user={user} />
+      <SiteHeader settings={settings} user={user} lang={lang} />
       <main id="main">
         <section className="section-y">
           <div className="container-page">
@@ -44,7 +46,7 @@ export default function ServicesPage() {
           </div>
         </section>
       </main>
-      <SiteFooter settings={settings} />
+      <SiteFooter settings={settings} lang={lang} />
     </>
   );
 }

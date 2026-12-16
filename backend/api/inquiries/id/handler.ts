@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@backend/server/users";
 import { appendInquiryMessage, markInquiryRead } from "@backend/server/messages";
+import { notifyCustomerReply } from "@backend/server/notifications";
+import { loadSettings } from "@backend/server/data";
 import { audit } from "@backend/server/audit";
 import { rateLimit } from "@backend/server/rateLimit";
 import { safeText } from "@shared/text";
@@ -57,5 +59,7 @@ export async function handleInquiryPost(req: Request, { params }: { params: { id
   }
 
   audit("inquiry.message", { id: inquiryId, userId: user.id });
+  const sent = await notifyCustomerReply(result.inquiry, loadSettings(), text);
+  audit("notification.queued", { inquiry: inquiryId, count: sent.length, channels: sent.map((n) => n.channel) });
   return NextResponse.json({ ok: true, message: result.message, status: result.inquiry.status });
 }

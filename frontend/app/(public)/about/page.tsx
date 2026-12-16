@@ -2,6 +2,7 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { loadSettings } from "@backend/server/data";
 import { getCurrentUser } from "@backend/server/users";
+import { getLang } from "@backend/server/language";
 import { whatsappLink } from "@shared/format";
 
 export const metadata = { title: "About" };
@@ -9,10 +10,11 @@ export const metadata = { title: "About" };
 export default function AboutPage() {
   const settings = loadSettings();
   const user = getCurrentUser();
+  const lang = getLang();
   const paragraphs = String(settings.aboutText || "").split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
   return (
     <>
-      <SiteHeader settings={settings} user={user} />
+      <SiteHeader settings={settings} user={user} lang={lang} />
       <main id="main">
         <section className="section-y">
           <div className="container-page">
@@ -49,7 +51,7 @@ export default function AboutPage() {
           </div>
         </section>
       </main>
-      <SiteFooter settings={settings} />
+      <SiteFooter settings={settings} lang={lang} />
     </>
   );
 }

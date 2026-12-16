@@ -37,3 +37,31 @@ export function normalizeImages(images: any, fallbackAlt = "") {
 export function coverImage(images: any, fallback = "/img/placeholder.svg") {
   return normalizeImages(images)[0]?.url || fallback;
 }
+
+export function isVideoFile(url: string) {
+  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url || "");
+}
+
+export function videoEmbedUrl(url: string) {
+  const value = String(url || "").trim();
+  if (!value) return "";
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname.replace(/^www\./, "");
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      const id = parsed.searchParams.get("v") || parsed.pathname.match(/^\/(embed|shorts)\/([^/]+)/)?.[2];
+      if (id) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`;
+    }
+    if (host === "youtu.be") {
+      const id = parsed.pathname.slice(1);
+      if (id) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`;
+    }
+    if (host === "vimeo.com") {
+      const id = parsed.pathname.split("/").filter(Boolean)[0];
+      if (id) return `https://player.vimeo.com/video/${encodeURIComponent(id)}`;
+    }
+    return value;
+  } catch {
+    return value;
+  }
+}

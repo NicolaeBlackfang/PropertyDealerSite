@@ -13,3 +13,4 @@ export const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "").trim().toLowerC
 export const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || "").trim();
 export const ADMIN_PASSWORD_HASH = String(process.env.ADMIN_PASSWORD_HASH || "").trim();
 export const NODE_ENV = process.env.NODE_ENV || "development";
+export const NOTIFICATION_WEBHOOK_URL = String(process.env.NOTIFICATION_WEBHOOK_URL || "").trim();

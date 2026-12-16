@@ -13,6 +13,9 @@ export const FILES = {
   inquiries: path.join(DATA_DIR, "inquiries.json"),
   users: path.join(DATA_DIR, "users.json"),
   pendingSignups: path.join(DATA_DIR, "pending-signups.json"),
+  favorites: path.join(DATA_DIR, "favorites.json"),
+  views: path.join(DATA_DIR, "views.json"),
+  notifications: path.join(DATA_DIR, "notifications.json"),
 };
 
 function ensureDir(dir: string) {

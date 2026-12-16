@@ -7,9 +7,10 @@ import { ADMIN_EMAIL, ADMIN_PATH } from "@backend/server/config";
 import { audit } from "@backend/server/audit";
 import { rateLimit } from "@backend/server/rateLimit";
 import { appendInquiryMessage, markInquiryRead } from "@backend/server/messages";
-import { loadInquiries, loadProperties, loadSettings, nextPropertyId, normalizePropertyImages, parseListingBody, saveInquiries, saveProperties, saveSettings, uniqueSlug } from "@backend/server/data";
+import { loadInquiries, loadProperties, loadSettings, nextPropertyId, normalizePropertyImages, normalizePropertyMedia, parseListingBody, saveInquiries, saveProperties, saveSettings, uniqueSlug } from "@backend/server/data";
 import { safeText } from "@shared/text";
-import { detectImageType } from "@backend/server/uploads";
+import { detectImageType, detectVideoType } from "@backend/server/uploads";
+import { notifyAdminReply } from "@backend/server/notifications";
 import { UPLOADS_DIR } from "@backend/server/config";
 import path from "path";
 import fs from "fs";
@@ -22,6 +23,8 @@ function requireCsrf(formData: FormData) {
 }
 
 const MAX_IMAGES_PER_LISTING = 30;
+const MAX_VIDEOS_PER_LISTING = 6;
+const MAX_FLOOR_PLANS_PER_LISTING = 10;
 
 function uploadFileName(image: any): string | null {
   const file = typeof image?.file === "string" ? image.file.trim() : "";
@@ -77,54 +80,100 @@ export async function saveListingAction(formData: FormData) {
   }
 
   // handle uploads
+  const tokens = (name: string) =>
+    new Set(formData.getAll(name).map((value) => safeText(value, 1000)).filter(Boolean));
+  const matches = (item: { id?: string; url: string }, set: Set<string>) => set.has(item.id || "") || set.has(item.url);
+
   const existingImages = normalizePropertyImages(existing?.images, data.title);
-  const removeTokens = new Set(
-    formData
-      .getAll("removeImage")
-      .map((value) => safeText(value, 1000))
-      .filter(Boolean),
-  );
-  const removedImages = existingImages.filter(
-    (image) => removeTokens.has(image.id || "") || removeTokens.has(image.url),
-  );
-  const keptImages = existingImages.filter(
-    (image) => !removeTokens.has(image.id || "") && !removeTokens.has(image.url),
-  );
-  const slots = Math.max(0, MAX_IMAGES_PER_LISTING - keptImages.length);
-  const files = formData
+  const existingVideos = normalizePropertyMedia(existing?.videos, data.title);
+  const existingPlans = normalizePropertyImages(existing?.floorPlans, `${data.title} floor plan`);
+
+  const removeImageTokens = tokens("removeImage");
+  const removeVideoTokens = tokens("removeVideo");
+  const removePlanTokens = tokens("removeFloorPlan");
+
+  const keptImages = existingImages.filter((image) => !matches(image, removeImageTokens));
+  const removedImages = existingImages.filter((image) => matches(image, removeImageTokens));
+  const keptVideos = existingVideos.filter((video) => !matches(video, removeVideoTokens));
+  const removedVideos = existingVideos.filter((video) => matches(video, removeVideoTokens));
+  const keptPlans = existingPlans.filter((plan) => !matches(plan, removePlanTokens));
+  const removedPlans = existingPlans.filter((plan) => matches(plan, removePlanTokens));
+
+  const saveBuffer = (buffer: Buffer, extension: string) => {
+    const name = `${Date.now()}-${crypto.randomBytes(5).toString("hex")}.${extension}`;
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(UPLOADS_DIR, name), buffer);
+    return name;
+  };
+
+  const imageSlots = Math.max(0, MAX_IMAGES_PER_LISTING - keptImages.length);
+  const newImages = formData
     .getAll("newImages")
-    .filter((v): v is File => v instanceof File && v.size > 0)
-    .slice(0, Math.min(20, slots));
-  const uploaded: any[] = [];
-  for (const file of files) {
-    if (!/^image\/(jpeg|png|webp|gif|avif)$/i.test(file.type)) continue;
+    .filter((value): value is File => value instanceof File && value.size > 0)
+    .slice(0, Math.min(20, imageSlots));
+  const uploadedImages: any[] = [];
+  for (const file of newImages) {
     if (file.size > 8 * 1024 * 1024) continue;
-    const buf = Buffer.from(await file.arrayBuffer());
-    const detected = detectImageType(buf);
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const detected = detectImageType(buffer);
     if (!detected) continue;
-    const name = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${detected === "jpg" ? "jpg" : detected}`;
-    const dir = UPLOADS_DIR;
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, name), buf);
-    uploaded.push({ url: `/uploads/${name}`, thumbUrl: `/uploads/${name}`, alt: data.title, file: name });
+    const name = saveBuffer(buffer, detected);
+    const url = `/uploads/${name}`;
+    uploadedImages.push({ url, thumbUrl: url, alt: data.title, file: name });
+  }
+
+  const videoSlots = Math.max(0, MAX_VIDEOS_PER_LISTING - (keptVideos.length + (data.videoUrl ? 1 : 0)));
+  const newVideos = formData
+    .getAll("newVideos")
+    .filter((value): value is File => value instanceof File && value.size > 0)
+    .slice(0, videoSlots);
+  const uploadedVideos: any[] = [];
+  for (const file of newVideos) {
+    if (file.size > 50 * 1024 * 1024) continue;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const detected = detectVideoType(buffer);
+    if (!detected) continue;
+    const name = saveBuffer(buffer, detected);
+    uploadedVideos.push({ url: `/uploads/${name}`, file: name, label: file.name.slice(0, 120) });
+  }
+
+  const planSlots = Math.max(0, MAX_FLOOR_PLANS_PER_LISTING - keptPlans.length);
+  const newPlans = formData
+    .getAll("newFloorPlans")
+    .filter((value): value is File => value instanceof File && value.size > 0)
+    .slice(0, Math.min(10, planSlots));
+  const uploadedPlans: any[] = [];
+  for (const file of newPlans) {
+    if (file.size > 8 * 1024 * 1024) continue;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const detected = detectImageType(buffer);
+    if (!detected) continue;
+    const name = saveBuffer(buffer, detected);
+    const url = `/uploads/${name}`;
+    uploadedPlans.push({ url, thumbUrl: url, alt: `${data.title} floor plan`, file: name });
   }
 
   let savedId: number | string | null = null;
+  const images = normalizePropertyImages([...keptImages, ...uploadedImages], data.title);
+  const videos = normalizePropertyMedia([...keptVideos, ...uploadedVideos], data.title);
+  const floorPlans = normalizePropertyImages([...keptPlans, ...uploadedPlans], `${data.title} floor plan`);
+
   if (existing) {
     const idx = properties.findIndex((p) => p.id === existing.id);
-    const images = normalizePropertyImages([...keptImages, ...uploaded], data.title);
-    const merged = { ...existing, ...data, images, updatedAt: new Date().toISOString() };
+    const merged = { ...existing, ...data, images, videos, floorPlans, updatedAt: new Date().toISOString() };
     merged.slug = uniqueSlug(merged.title, properties, merged.id);
     properties[idx] = merged as any;
     saveProperties(properties);
     savedId = merged.id;
-    audit("admin.listing.update", { id: merged.id, slug: merged.slug });
+    audit("admin.listing.update", { id: merged.id, slug: merged.slug, media: { images: images.length, videos: videos.length, floorPlans: floorPlans.length } });
   } else {
     const prop: any = {
       id: nextPropertyId(properties),
       slug: uniqueSlug(data.title, properties),
       ...data,
-      images: normalizePropertyImages(uploaded, data.title),
+      images,
+      videos,
+      floorPlans,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -134,19 +183,30 @@ export async function saveListingAction(formData: FormData) {
     audit("admin.listing.create", { id: prop.id, slug: prop.slug });
   }
 
-  if (removedImages.length) {
+  const removedMedia = [...removedImages, ...removedVideos, ...removedPlans];
+  if (removedMedia.length) {
     const stillUsed = new Set<string>();
     for (const property of properties) {
-      for (const image of normalizePropertyImages(property.images, property.title)) {
-        const name = uploadFileName(image);
+      const allMedia = [
+        ...normalizePropertyImages(property.images, property.title),
+        ...normalizePropertyMedia(property.videos, property.title),
+        ...normalizePropertyImages(property.floorPlans, property.title),
+      ];
+      for (const item of allMedia) {
+        const name = uploadFileName(item);
         if (name) stillUsed.add(name);
       }
     }
-    for (const image of removedImages) {
-      const name = uploadFileName(image);
+    for (const item of removedMedia) {
+      const name = uploadFileName(item);
       if (name && !stillUsed.has(name)) removeUploadFile(name);
     }
-    audit("admin.listing.images.remove", { id: savedId, count: removedImages.length });
+    audit("admin.listing.media.remove", {
+      id: savedId,
+      images: removedImages.length,
+      videos: removedVideos.length,
+      floorPlans: removedPlans.length,
+    });
   }
   redirect(`${ADMIN_PATH}/listings?saved=1`);
 }
@@ -157,11 +217,15 @@ export async function deleteListingAction(formData: FormData) {
   const idx = properties.findIndex((p) => p.id === id);
   if (idx >= 0) {
     const [removed] = properties.splice(idx, 1);
-    // delete local uploaded image files
-    for (const img of (removed.images as any[] || [])) {
-      if (img?.file) {
-        try { fs.unlinkSync(path.join(UPLOADS_DIR, img.file)); } catch {}
-      }
+    // delete local uploaded media files that are no longer referenced
+    const mediaFiles = [
+      ...normalizePropertyImages(removed.images, removed.title),
+      ...normalizePropertyMedia(removed.videos, removed.title),
+      ...normalizePropertyImages(removed.floorPlans, removed.title),
+    ];
+    for (const item of mediaFiles) {
+      const name = uploadFileName(item);
+      if (name) removeUploadFile(name);
     }
     saveProperties(properties);
     audit("admin.listing.delete", { id: removed.id, slug: removed.slug });
@@ -234,6 +298,10 @@ export async function replyToInquiryAction(formData: FormData) {
     redirect(`${ADMIN_PATH}/inquiries?error=${encodeURIComponent(message)}`);
   }
   audit("admin.inquiry.reply", { id });
+  if ("inquiry" in result && result.inquiry) {
+    const sent = await notifyAdminReply(result.inquiry, settings, body);
+    audit("notification.queued", { inquiry: id, count: sent.length, channels: sent.map((n) => n.channel) });
+  }
   redirect(`${ADMIN_PATH}/inquiries?open=${encodeURIComponent(id)}&replied=1`);
 }
 

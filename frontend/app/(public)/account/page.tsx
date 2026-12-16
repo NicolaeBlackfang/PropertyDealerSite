@@ -2,17 +2,23 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { CompareBar } from "@/components/site/CompareBar";
+import { PropertyCard } from "@/components/site/PropertyCard";
+import { RecentlyViewed } from "@/components/site/RecentlyViewed";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { InquiryThreads } from "@/components/account/InquiryThreads";
 import { inquiryDeleteAfter, loadProperties, loadSettings, loadUserInquiries } from "@backend/server/data";
+import { getFavorites } from "@backend/server/favorites";
+import { getLang } from "@backend/server/language";
 import { getCurrentUser } from "@backend/server/users";
+import { t } from "@shared/i18n";
 
 export const metadata = { title: "My account" };
 export const dynamic = "force-dynamic";
 
-function formatDate(value: string) {
+function formatDate(value: string, lang: "en" | "bn") {
   try {
-    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+    return new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
   } catch {
     return value;
   }
@@ -23,9 +29,13 @@ export default function AccountPage() {
   if (!user) redirect("/signin?next=%2Faccount");
 
   const settings = loadSettings();
+  const lang = getLang();
+  const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
   const inquiries = loadUserInquiries(user.id, user.email);
   const properties = loadProperties().filter((p) => p.status !== "hidden");
   const propertyBySlug = new Map(properties.map((p) => [p.slug, p]));
+  const favoriteSlugs = getFavorites(user.id);
+  const saved = favoriteSlugs.map((slug) => propertyBySlug.get(slug)).filter(Boolean) as typeof properties;
   const unreadCount = inquiries.reduce((total, i) => total + (i.unreadForCustomer || 0), 0);
   const initial = (user.name || user.email || "?").trim().charAt(0).toUpperCase();
   const threads = inquiries.map((inquiry) => {
@@ -45,7 +55,7 @@ export default function AccountPage() {
 
   return (
     <>
-      <SiteHeader settings={settings} user={user} />
+      <SiteHeader settings={settings} user={user} lang={lang} />
       <main id="main" className="bg-slate-50">
         <section className="relative overflow-hidden bg-slate-950 py-12 text-white md:py-16">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(20,184,166,0.3),_transparent_40%),radial-gradient(circle_at_bottom_left,_rgba(15,118,110,0.35),_transparent_45%)]" />
@@ -56,22 +66,23 @@ export default function AccountPage() {
                   {initial}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-300">My account</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-300">{tr("account.title")}</p>
                   <h1 className="mt-1 truncate font-display text-3xl font-semibold md:text-4xl">{user.name}</h1>
                   <p className="mt-1 truncate text-sm text-slate-300">{user.email}</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
-                <Link href="/properties" className="btn-primary">Browse properties</Link>
+                <Link href="/properties" className="btn-primary">{tr("common.browseProperties")}</Link>
+                <Link href="/compare" className="btn-outline-light">{tr("account.compare")}</Link>
                 <SignOutButton className="btn-outline-light" />
               </div>
             </div>
 
             <dl className="mt-8 grid gap-3 sm:grid-cols-3">
               {[
-                { label: "Total inquiries", value: inquiries.length },
-                { label: "Unread replies", value: unreadCount },
-                { label: "Member since", value: formatDate(user.createdAt) },
+                { label: tr("account.totalInquiries"), value: inquiries.length },
+                { label: tr("account.unreadReplies"), value: unreadCount },
+                { label: tr("account.memberSince"), value: formatDate(user.createdAt, lang) },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
                   <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{stat.label}</dt>
@@ -83,14 +94,52 @@ export default function AccountPage() {
         </section>
 
         <section className="section-y">
+          <div className="container-page">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="eyebrow">{tr("favorites.count")}</p>
+                <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("account.saved")} <span className="text-brand">({saved.length})</span></h2>
+              </div>
+              <Link href="/properties" className="text-sm font-medium text-brand hover:text-brand-dark">{tr("common.browseProperties")} &rarr;</Link>
+            </div>
+            {saved.length ? (
+              <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {saved.map((p) => (
+                  <PropertyCard key={p.id} property={p} favorite signedIn lang={lang} />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                <p className="text-sm text-slate-600">{tr("account.savedEmpty")}</p>
+                <Link href="/properties" className="btn-outline mt-5 inline-flex">{tr("common.browseProperties")}</Link>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="border-t border-slate-200 bg-white">
+          <div className="container-page py-12">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="eyebrow">{tr("recent.eyebrow")}</p>
+                <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("recent.title")}</h2>
+              </div>
+            </div>
+            <div className="mt-6">
+              <RecentlyViewed properties={properties} lang={lang} />
+            </div>
+          </div>
+        </section>
+
+        <section className="section-y pt-0">
           <div className="container-page grid gap-8 lg:grid-cols-[1.6fr_.9fr]">
             <div>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="eyebrow">Activity</p>
-                  <h2 className="section-title mt-2 !text-2xl md:!text-3xl">Your inquiries</h2>
+                  <p className="eyebrow">{tr("recent.eyebrow")}</p>
+                  <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("account.yourInquiries")}</h2>
                 </div>
-                <Link href="/contact" className="text-sm font-medium text-brand hover:text-brand-dark">Send a new inquiry &rarr;</Link>
+                <Link href="/contact" className="text-sm font-medium text-brand hover:text-brand-dark">{tr("common.sendInquiry")} &rarr;</Link>
               </div>
 
               <div className="mt-6">
@@ -100,7 +149,7 @@ export default function AccountPage() {
 
             <aside className="space-y-5">
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900">Profile</h2>
+                <h2 className="text-lg font-semibold text-slate-900">{tr("account.profile")}</h2>
                 <dl className="mt-4 space-y-3 text-sm">
                   <div>
                     <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Name</dt>
@@ -123,18 +172,19 @@ export default function AccountPage() {
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900">Need help?</h2>
+                <h2 className="text-lg font-semibold text-slate-900">{tr("account.needHelp")}</h2>
                 <p className="mt-2 text-sm text-slate-600">Talk to our team about a property, price, or site visit.</p>
                 <div className="mt-4 grid gap-3">
-                  <a href={`tel:${settings.phone}`} className="btn-outline">Call {settings.phone}</a>
-                  <Link href="/contact" className="btn-primary">Contact page</Link>
+                  <a href={`tel:${settings.phone}`} className="btn-outline">{tr("common.call")} {settings.phone}</a>
+                  <Link href="/contact" className="btn-primary">{tr("nav.contact")}</Link>
                 </div>
               </div>
             </aside>
           </div>
         </section>
       </main>
-      <SiteFooter settings={settings} />
+      <CompareBar properties={properties} lang={lang} />
+      <SiteFooter settings={settings} lang={lang} />
     </>
   );
 }

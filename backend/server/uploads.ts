@@ -20,3 +20,16 @@ export function detectImageType(buffer: Buffer): "jpg" | "png" | "gif" | "webp" 
 
   return null;
 }
+
+/** Detect a supported local video type from its magic bytes. */
+export function detectVideoType(buffer: Buffer): "mp4" | "webm" | "mov" | null {
+  if (buffer.length < 12) return null;
+  if (buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return "webm";
+  const brand = buffer.subarray(4, 8).toString("ascii");
+  if (brand === "ftyp") {
+    const major = buffer.subarray(8, 12).toString("ascii");
+    if (major === "qt  ") return "mov";
+    return "mp4";
+  }
+  return null;
+}

@@ -5,6 +5,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { loadSettings } from "@backend/server/data";
 import { getCurrentUser } from "@backend/server/users";
+import { getLang } from "@backend/server/language";
 
 export const metadata = { title: "Sign in" };
 
@@ -17,11 +18,12 @@ export default function SignInPage({ searchParams }: { searchParams: { next?: st
   const user = getCurrentUser();
   if (user) redirect("/account");
   const settings = loadSettings();
+  const lang = getLang();
   const next = safeNext(searchParams.next);
 
   return (
     <>
-      <SiteHeader settings={settings} user={null} />
+      <SiteHeader settings={settings} user={null} lang={lang} />
       <main id="main">
         <AuthShell
           eyebrow="Welcome back"
@@ -37,7 +39,7 @@ export default function SignInPage({ searchParams }: { searchParams: { next?: st
           <SignInForm next={next} />
         </AuthShell>
       </main>
-      <SiteFooter settings={settings} />
+      <SiteFooter settings={settings} lang={lang} />
     </>
   );
 }

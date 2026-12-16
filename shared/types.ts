@@ -1,4 +1,7 @@
+export type Lang = "en" | "bn";
+
 export type PropertyImage = { id?: string; url: string; thumbUrl?: string; alt?: string; file?: string };
+export type PropertyMedia = { id?: string; url: string; file?: string; label?: string; thumbUrl?: string };
 export type PropertyDetail = { label: string; value: string };
 export type Property = {
   id: number;
@@ -16,9 +19,13 @@ export type Property = {
   description?: string;
   details?: PropertyDetail[];
   mapEmbedUrl?: string;
+  videoUrl?: string;
+  videos?: PropertyMedia[];
+  floorPlans?: PropertyImage[];
   status: "available" | "sold" | "rented" | "hidden" | string;
   featured?: boolean;
   images?: PropertyImage[] | string[];
+  viewCount?: number;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -79,6 +86,20 @@ export type UserSession = {
   csrf: string;
   exp: number;
 };
+export type NotificationChannel = "email" | "whatsapp" | "webhook";
+export type Notification = {
+  id: string;
+  type: string;
+  channel: NotificationChannel;
+  to: string;
+  subject: string;
+  body: string;
+  createdAt: string;
+  status: "queued" | "sent" | "failed";
+  error?: string;
+  meta?: Record<string, string>;
+};
+
 export type Settings = {
   siteName: string;
   siteUrl: string;
