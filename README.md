@@ -7,43 +7,52 @@ A property dealer website built with **Next.js App Router, React, and TypeScript
 - Next.js 14 (App Router)
 - React 18 + TypeScript
 - Tailwind CSS
-- JSON file storage in `data/`
-- Local image uploads in `public/uploads/`
+- JSON file storage in `backend/data/`
+- Local image uploads in `frontend/public/uploads/`
 
 ## Project structure
 
-Frontend and backend concerns are kept in separate folders while remaining in the Next.js App Router:
+The project is split into frontend, backend, and shared folders at the repo root:
 
 ```text
-app/
-  (public)/        Public frontend pages (home, listings, auth, account)
-  admin/           Admin pages + admin server actions
-  api/             Backend API route handlers
-  layout.tsx       Root layout
-components/
-  site/            Public frontend components
-  auth/            Sign-in, sign-up, and account components
-  admin/           Admin UI components
-lib/
-  shared/          Pure helpers and shared types (safe for client + server)
-  server/          Backend-only code: config, storage, auth, users, audit, uploads
-styles/            Global Tailwind styles
-data/              JSON data and runtime audit log
-public/            Static assets and uploaded property images
+frontend/
+  app/             Next.js App Router pages/layouts and thin route wrappers
+  components/      UI components (site, auth, admin, account)
+  styles/          Global Tailwind styles
+  public/          Static assets and uploaded property images
+  middleware.ts    Security headers
+  package.json     Next.js app scripts/dependencies
+
+backend/
+  server/          Server-side code: config, JSON store, auth, users, data, messages, uploads, audit
+  api/             Backend request handlers used by Next.js route wrappers
+  actions/         Server actions (admin)
+  data/            JSON data files (runtime)
+
+shared/
+  types.ts         Shared TypeScript types
+  text.ts          Shared text/validation helpers
+  format.ts        Shared formatting helpers
 ```
 
-Legacy Express/EJS folders are no longer present.
+Notes:
+- Next.js still requires `frontend/app/` for routing, so frontend route files are thin wrappers that import backend handlers/actions.
+- `backend/server/` contains the actual backend business logic and data access.
+- `shared/` contains code used by both sides.
 
 ## Quick start
 
+Run commands from `frontend/`:
+
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
 
 - Site: http://localhost:3000
 - Admin: http://localhost:3000/admin/login
-- Local admin credentials come from `.env` (`admin@example.com` / `admin123` by default).
+- Local admin credentials come from `frontend/.env` (`admin@example.com` / `admin123` by default).
 
 ## Accounts and inquiries
 
@@ -67,7 +76,7 @@ Each inquiry now keeps a message thread instead of a single message:
 - Old single-message inquiries are migrated automatically when loaded: the original message becomes the first thread message.
 - Customer replies go through `POST /api/inquiries/[id]` with an ownership check; admin replies use a server action.
 - Deleting a closed inquiry from the admin console removes it from the admin view immediately. The customer's copy stays in `/account` as a read-only **archived** thread for **7 days**, then it is deleted automatically the next time inquiries are loaded. No cron job is required.
-- Expired archived inquiries are also removed from `data/inquiries.json`; the purge happens lazily on load.
+- Expired archived inquiries are also removed from `backend/data/inquiries.json`; the purge happens lazily on load.
 
 Replies are in-app only while SMTP is a dummy configuration. The storage shape is ready for email notifications later.
 
@@ -75,41 +84,53 @@ Replies are in-app only while SMTP is a dummy configuration. The storage shape i
 
 Admins can write a free-form description (line breaks preserved) and add any number of labelled specification rows, such as floor, facing, parking, utilities, approval, and documents. Area can be entered in sq ft, katha, or shotang. These details appear in a **Property details** grid on the public listing page.
 
-Listing photos can be added in bulk and removed individually from the listing editor. The first remaining photo is the cover. Removed uploads are deleted from `public/uploads/` once no other listing uses them. Public listing pages show photos in a fixed-size slider with thumbnails, a counter, keyboard arrows, and a full-size view.
+Listing photos can be added in bulk and removed individually from the listing editor. The first remaining photo is the cover. Removed uploads are deleted from `frontend/public/uploads/` once no other listing uses them. Public listing pages show photos in a fixed-size slider with thumbnails, a counter, keyboard arrows, and a full-size view.
 
 ### Production email
 
-`lib/server/users.ts` logs verification codes locally. Before production, connect an email provider (SMTP, Resend, SES, etc.) inside the signup code path and remove the development code response. The development response is only exposed when `NODE_ENV !== "production"`.
+`backend/server/users.ts` logs verification codes locally. Before production, connect an email provider (SMTP, Resend, SES, etc.) inside the signup code path and remove the development code response. The development response is only exposed when `NODE_ENV !== "production"`.
 
 ## Data files
 
 | File | Purpose |
 |------|---------|
-| `data/properties.json` | Listings |
-| `data/settings.json` | Site settings |
-| `data/inquiries.json` | Inquiries (now tied to user IDs) |
-| `data/users.json` | Verified user accounts (scrypt password hashes) |
-| `data/pending-signups.json` | Signup verification codes (expire after 10 minutes) |
-| `data/audit.log` | Security and admin audit events |
+| `backend/data/properties.json` | Listings |
+| `backend/data/settings.json` | Site settings |
+| `backend/data/inquiries.json` | Inquiries (includes message threads; tied to user IDs) |
+| `backend/data/users.json` | Customer accounts (scrypt password hashes) |
+| `backend/data/pending-signups.json` | Temporary unverified signup records |
+| `backend/data/audit.log` | Local auth/admin/audit events (ignored by git) |
 
-Writes are atomic and keep a small rolling backup in `BACKUP_DIR` (defaults to the OS temp directory), so generated backups do not clutter the repo.
+Backups are written to the OS temp directory by default (`/tmp/property-site-backups` on Linux, override with `BACKUP_DIR`).
+
+## Environment
+
+Copy `frontend/.env.example` to `frontend/.env` and set values. Important keys:
+
+- `SESSION_SECRET` (long random value)
+- `ADMIN_EMAIL` + `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`)
+- `SITE_URL`, `WHATSAPP_NUMBER`, `PHONE_NUMBER`
+- SMTP/DB/Cloudinary placeholders are present for future wiring
 
 ## Security notes
 
-- Passwords are hashed with Node `scrypt`; sessions are signed HMAC cookies (`HttpOnly`, `SameSite=Lax`, `Secure` in production).
-- Inquiry submission is rate-limited, honeypot-protected, timing-checked, and requires a signed-in account.
-- Admin routes use a separate signed session cookie and are protected by `requireAdmin`.
-- Security headers and a pragmatic CSP are set in `middleware.ts`.
-- Rate limiting is in-memory. For production, use Redis or an edge/WAF rate limiter so limits span instances.
-- Serve over HTTPS and enable HSTS at the proxy. Add CAPTCHA if spam persists.
-- Set a strong `SESSION_SECRET` and replace the default admin password before deploying.
+- Admin and user sessions use separate signed `httpOnly` cookies (`adm`, `usr`).
+- Passwords are hashed with Node `scrypt` (no plain-text passwords stored).
+- Signup verification codes are HMAC-hashed with expiry and attempt limits.
+- Customer inquiry access is ownership-checked by user ID/email.
+- Inquiries and signup endpoints are rate-limited.
+- Image uploads are validated by extension/MIME and magic bytes.
+- Security headers are set in `frontend/middleware.ts`.
+- No secrets are committed; `.env` files are ignored.
 
 ## Scripts
 
+Run from `frontend/`:
+
 ```bash
-npm run dev      # development server
-npm run build    # production build
-npm run start    # start production build
-npm run lint     # placeholder (no linter configured)
-npm run format   # Prettier
+npm run dev
+npm run build
+npm run start
+npm run format
+npm run format:check
 ```
