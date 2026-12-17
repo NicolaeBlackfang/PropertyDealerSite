@@ -24,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
       images: ["/og-image.svg"],
     },
     alternates: { canonical: "/" },
+    icons: { icon: "/icon.svg" },
   };
 }
 
@@ -32,7 +33,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang={lang}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.classList.add("js");' }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />

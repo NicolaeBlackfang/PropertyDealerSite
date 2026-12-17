@@ -39,6 +39,7 @@ Notes:
 - Next.js still requires `frontend/app/` for routing, so frontend route files are thin wrappers that import backend handlers/actions.
 - `backend/server/` contains the actual backend business logic and data access.
 - `shared/` contains code used by both sides.
+- Open the repository root in VS Code. Root `tsconfig.json` covers `backend/` and `shared/`; `frontend/tsconfig.json` covers the Next.js app. This keeps editor diagnostics aligned with the build.
 
 ## Quick start
 
