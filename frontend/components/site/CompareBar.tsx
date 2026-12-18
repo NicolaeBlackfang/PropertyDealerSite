@@ -21,6 +21,16 @@ export function CompareBar({ properties, lang = "en" }: { properties: Property[]
     };
   }, []);
 
+  // The bar is fixed; reserve space so it cannot cover the footer or page actions.
+  useEffect(() => {
+    if (!slugs.length) return;
+    const previous = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = "9.5rem";
+    return () => {
+      document.body.style.paddingBottom = previous;
+    };
+  }, [slugs.length]);
+
   if (!slugs.length) return null;
   const selected = slugs
     .map((slug) => properties.find((property) => property.slug === slug))
@@ -28,13 +38,13 @@ export function CompareBar({ properties, lang = "en" }: { properties: Property[]
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_30px_rgba(15,23,42,0.12)] backdrop-blur-lg">
-      <div className="container-page flex flex-wrap items-center gap-3">
+      <div className="container-page flex max-h-[46vh] flex-wrap items-center gap-3 overflow-y-auto">
         <p className="text-sm font-semibold text-slate-900">
           {t(lang, "compare.selected")} <span className="text-brand">{selected.length}/3</span>
         </p>
         <div className="flex flex-1 flex-wrap gap-2">
           {selected.map((property) => (
-            <span key={property.slug} className="inline-flex max-w-[220px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-1 pr-2 text-xs text-slate-700">
+            <span key={property.slug} className="inline-flex max-w-[min(220px,62vw)] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-1 pr-2 text-xs text-slate-700">
               <img src={coverImage(property.images as any)} alt="" className="h-7 w-9 rounded object-cover" />
               <span className="truncate">{property.title}</span>
               <button

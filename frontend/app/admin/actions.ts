@@ -7,5 +7,7 @@ export {
   deleteInquiryAction,
   replyToInquiryAction,
   markInquiryReadAction,
+  deleteNotificationAction,
+  clearNotificationsAction,
   saveSettingsAction,
 } from "@backend/actions/admin";

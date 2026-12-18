@@ -189,7 +189,7 @@ export function InquiryThreads({ threads: initialThreads }: { threads: AccountTh
                             <span aria-hidden="true">·</span>
                             <span suppressHydrationWarning>{formatDateTime(m.createdAt)}</span>
                           </div>
-                          <p className="mt-1 whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                          <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{m.body}</p>
                         </div>
                       </div>
                     ))}

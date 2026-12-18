@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { loadSettings } from "@backend/server/data";
@@ -12,6 +13,8 @@ export default function AboutPage() {
   const user = getCurrentUser();
   const lang = getLang();
   const paragraphs = String(settings.aboutText || "").split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
+  const phone = String(settings.phone || "").trim();
+  const whatsapp = whatsappLink(settings.whatsappNumber, "Hello, I would like to know more about your services.");
   return (
     <>
       <SiteHeader settings={settings} user={user} lang={lang} />
@@ -26,8 +29,9 @@ export default function AboutPage() {
                   {paragraphs.length ? paragraphs.map((p, i) => <p key={i}>{p}</p>) : <p>{settings.aboutText}</p>}
                 </div>
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <a href={`tel:${settings.phone}`} className="btn-primary">Call us</a>
-                  <a href={whatsappLink(settings.whatsappNumber, "Hello, I would like to know more about your services.")} target="_blank" rel="noopener" className="btn-outline">WhatsApp</a>
+                  {phone ? <a href={`tel:${phone}`} className="btn-primary">Call us</a> : null}
+                  {whatsapp ? <a href={whatsapp} target="_blank" rel="noopener" className="btn-outline">WhatsApp</a> : null}
+                  {!phone && !whatsapp ? <Link href="/contact" className="btn-primary">Send an inquiry</Link> : null}
                 </div>
               </div>
               <div className="space-y-5">

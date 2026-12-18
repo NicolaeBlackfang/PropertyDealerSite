@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@backend/server/auth";
-import { auditEvents, readAudit } from "@backend/server/audit";
+import { auditEvents, readAuditPage } from "@backend/server/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +19,29 @@ function formatDate(value: string) {
   }
 }
 
-export default function AuditPage({ searchParams }: { searchParams: { q?: string; event?: string } }) {
+export default function AuditPage({ searchParams }: { searchParams: { q?: string; event?: string; page?: string } }) {
   requireAdmin();
   const q = String(searchParams.q || "").slice(0, 120);
   const event = String(searchParams.event || "").slice(0, 80);
-  const entries = readAudit({ limit: 200, event, search: q });
+  const requestedPage = Number.parseInt(String(searchParams.page || "1"), 10);
+  const result = readAuditPage({
+    page: Number.isFinite(requestedPage) ? requestedPage : 1,
+    pageSize: 25,
+    event,
+    search: q,
+  });
+  const entries = result.entries;
   const events = auditEvents();
+  const pageHref = (target: number) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (event) params.set("event", event);
+    if (target > 1) params.set("page", String(target));
+    const query = params.toString();
+    return `/admin/audit${query ? `?${query}` : ""}`;
+  };
+  const first = result.total ? (result.page - 1) * result.pageSize + 1 : 0;
+  const last = Math.min(result.page * result.pageSize, result.total);
 
   return (
     <main className="space-y-5">
@@ -54,8 +71,8 @@ export default function AuditPage({ searchParams }: { searchParams: { q?: string
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="font-semibold text-slate-900">{entries.length} events</h2>
-          <p className="text-xs text-slate-500">Newest first · local audit.log · last 200 matches</p>
+          <h2 className="font-semibold text-slate-900">{result.total} matching events</h2>
+          <p className="text-xs text-slate-500">Newest first · 25 events per page · local audit.log</p>
         </div>
         {entries.length ? (
           <div className="overflow-x-auto">
@@ -75,7 +92,7 @@ export default function AuditPage({ searchParams }: { searchParams: { q?: string
                       <span className="inline-flex rounded-md bg-teal-50 px-2 py-1 font-medium text-brand">{entry.event}</span>
                     </td>
                     <td className="px-5 py-3 font-mono text-xs text-slate-600">
-                      <pre className="max-w-[720px] whitespace-pre-wrap break-all">{JSON.stringify(entry.details, null, 2)}</pre>
+                      <pre className="max-w-full whitespace-pre-wrap break-all">{JSON.stringify(entry.details, null, 2)}</pre>
                     </td>
                   </tr>
                 ))}
@@ -85,6 +102,24 @@ export default function AuditPage({ searchParams }: { searchParams: { q?: string
         ) : (
           <p className="px-5 py-12 text-center text-sm text-slate-500">No matching audit events.</p>
         )}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-5 py-3 text-sm">
+          <p className="text-xs text-slate-500">
+            {result.total ? `Showing ${first}–${last} of ${result.total}` : "No events to show"}
+            {" · "}Page {result.page} of {result.pageCount}
+          </p>
+          <div className="flex items-center gap-2">
+            {result.page > 1 ? (
+              <Link href={pageHref(result.page - 1)} className="btn-outline !px-3 !py-1.5 !text-xs">Previous</Link>
+            ) : (
+              <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-400">Previous</span>
+            )}
+            {result.page < result.pageCount ? (
+              <Link href={pageHref(result.page + 1)} className="btn-outline !px-3 !py-1.5 !text-xs">Next</Link>
+            ) : (
+              <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-400">Next</span>
+            )}
+          </div>
+        </div>
       </section>
     </main>
   );

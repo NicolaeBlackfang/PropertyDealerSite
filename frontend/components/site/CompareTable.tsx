@@ -86,7 +86,7 @@ export function CompareTable({ properties, lang = "en" }: { properties: Property
               <tr key={row.label}>
                 <th className="border-b border-slate-100 bg-slate-50/70 p-4 text-left text-xs font-medium uppercase tracking-wide text-slate-500">{row.label}</th>
                 {selected.map((property) => (
-                  <td key={property.slug} className="border-b border-l border-slate-100 p-4 text-slate-800">
+                  <td key={property.slug} className="max-w-[260px] break-words border-b border-l border-slate-100 p-4 text-slate-800">
                     {row.render(property)}
                   </td>
                 ))}

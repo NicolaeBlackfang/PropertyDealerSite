@@ -13,6 +13,8 @@ export function formatArea(amount?: number | null, unit = "sqft") {
 
 export function whatsappLink(number: string, text = "") {
   const digits = String(number || "").replace(/\D/g, "");
+  // No number means no link. Never render a bare https://wa.me/ URL.
+  if (!digits) return "";
   const query = text ? `?text=${encodeURIComponent(text)}` : "";
   return `https://wa.me/${digits}${query}`;
 }

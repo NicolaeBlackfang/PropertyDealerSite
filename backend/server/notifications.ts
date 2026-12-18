@@ -14,6 +14,33 @@ export function listNotifications(limit = 50): Notification[] {
   return loadNotifications().slice(-Math.max(1, Math.min(limit, 300))).reverse();
 }
 
+export async function deleteNotification(id: string): Promise<boolean> {
+  const target = safeText(id, 80);
+  if (!target) return false;
+  let removed = false;
+  await updateJson<Notification[]>(FILES.notifications, [], (current) => {
+    const list = Array.isArray(current) ? current : [];
+    return list.filter((item) => {
+      if (item.id === target) {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+  });
+  return removed;
+}
+
+export async function clearNotifications(): Promise<number> {
+  let count = 0;
+  await updateJson<Notification[]>(FILES.notifications, [], (current) => {
+    const list = Array.isArray(current) ? current : [];
+    count = list.length;
+    return [];
+  });
+  return count;
+}
+
 async function deliver(record: Notification) {
   if (!NOTIFICATION_WEBHOOK_URL) return { status: "queued" as const };
   try {

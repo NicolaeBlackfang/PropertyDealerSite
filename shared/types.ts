@@ -52,7 +52,7 @@ export type Inquiry = {
   lastMessageAt?: string;
   /** Set when the admin deletes the inquiry. The customer can still read it for a retention window. */
   adminDeletedAt?: string | null;
-  meta?: { ip?: string | null; userAgent?: string | null; userId?: string | null };
+  meta?: { userAgent?: string | null; userId?: string | null };
 };
 
 export type User = {
@@ -64,6 +64,8 @@ export type User = {
   createdAt: string;
   verifiedAt: string;
   lastLoginAt?: string;
+  /** Set when a password is reset or changed so older sessions stop working. */
+  passwordChangedAt?: string;
 };
 
 export type PublicUser = Pick<User, "id" | "name" | "email" | "phone" | "createdAt">;
@@ -80,11 +82,36 @@ export type PendingSignup = {
   lastSentAt: number;
 };
 
+export type PendingPasswordReset = {
+  email: string;
+  userId: string;
+  codeHash: string;
+  expiresAt: number;
+  attempts: number;
+  createdAt: string;
+  lastSentAt: number;
+};
+
 export type UserSession = {
   sub: string;
   email: string;
   csrf: string;
   exp: number;
+  /** Matches the user's passwordChangedAt timestamp; older sessions are rejected. */
+  ver?: number;
+};
+
+/** Latest heartbeat for a signed-in user. Absent record means offline. */
+export type PresenceRecord = {
+  userId: string;
+  lastSeenAt: string;
+};
+
+/** One entry in a user's 15-day activity log. No IP address is stored. */
+export type UserActivityEntry = {
+  ts: string;
+  event: string;
+  details: Record<string, unknown>;
 };
 export type NotificationChannel = "email" | "whatsapp" | "webhook";
 export type Notification = {

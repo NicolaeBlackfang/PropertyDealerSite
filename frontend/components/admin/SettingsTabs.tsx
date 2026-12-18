@@ -55,7 +55,7 @@ function Section({ title, description, children }: { title: string; description?
 export function SettingsTabs({ settings }: { settings: Settings }) {
   const [tab, setTab] = useState<TabKey>("site");
   const services = [...(settings.services || []), { title: "", description: "" }, { title: "", description: "" }, { title: "", description: "" }].slice(0, 6);
-  const filled = (settings.services || []).filter((s) => s.title || s.description).length;
+  const filled = (settings.services || []).filter((s) => s.title && s.description).length;
 
   return (
     <form action={saveSettingsAction} className="space-y-5">
@@ -113,16 +113,18 @@ export function SettingsTabs({ settings }: { settings: Settings }) {
                   <label className="label" htmlFor="heroTitle">Hero title</label>
                   <input id="heroTitle" name="heroTitle" className="field" defaultValue={settings.heroTitle} />
                 </div>
-                <div className="md:col-span-2">
-                  <label className="label" htmlFor="logoUrl">Logo URL (optional)</label>
-                  <input id="logoUrl" name="logoUrl" className="field" defaultValue={settings.logoUrl} placeholder="/img/logo.svg" />
+                <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Website logo</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    The global logo is a fixed brand asset (not a URL setting). Replace <code className="rounded bg-white px-1 py-0.5 text-[11px]">frontend/app/icon.svg</code> with your final logo file (recommended square SVG, e.g. 512×512) to update it across the site.
+                  </p>
                 </div>
               </div>
             </Section>
           </div>
 
           <div className={tab === "contact" ? "space-y-5" : "hidden"}>
-            <Section title="Contact details" description="Shown in the header, footer, and contact page.">
+            <Section title="Contact details" description="Optional business contact details shown in the header, footer, and contact page. Leave blank to hide the links. Do not enter a personal number or email here; they become public." >
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <label className="label" htmlFor="phone">Phone</label>
@@ -141,8 +143,9 @@ export function SettingsTabs({ settings }: { settings: Settings }) {
                   <input id="address" name="address" className="field" defaultValue={settings.address} />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="label" htmlFor="googleMapsEmbedUrl">Google Maps embed URL</label>
-                  <input id="googleMapsEmbedUrl" name="googleMapsEmbedUrl" className="field" defaultValue={settings.googleMapsEmbedUrl} />
+                  <label className="label" htmlFor="googleMapsEmbedUrl">Google Maps URL</label>
+                  <input id="googleMapsEmbedUrl" name="googleMapsEmbedUrl" className="field" defaultValue={settings.googleMapsEmbedUrl} placeholder="Paste a Google Maps share link or embed code" />
+                  <p className="mt-2 text-xs leading-relaxed text-slate-500">Normal share links and full embed codes are converted to an embeddable map automatically.</p>
                 </div>
               </div>
             </Section>

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { NODE_ENV, SESSION_SECRET } from "./config";
 import { safeText } from "../../shared/text";
 import { safeEqual, uid } from "./ids";
-import type { PendingSignup, PublicUser, User, UserSession } from "../../shared/types";
+import type { PendingPasswordReset, PendingSignup, PublicUser, User, UserSession } from "../../shared/types";
 import { FILES, readJson, updateJson } from "./store";
 
 const USER_COOKIE = "usr";
@@ -11,6 +11,9 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 30 * 1000;
+const RESET_CODE_TTL_MS = 10 * 60 * 1000;
+const MAX_RESET_CODE_ATTEMPTS = 5;
+const RESET_RESEND_COOLDOWN_MS = 30 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const BD_PHONE_RE = /^(\+?880|0)?1[3-9]\d{8}$/;
 
@@ -26,9 +29,9 @@ function normalizePhone(value: unknown) {
 }
 
 function exposeDevCode(code: string) {
+  // Local development has no SMTP configured. Return the code to the caller only;
+  // never write it to stdout, audit.log, or notification records.
   if (NODE_ENV === "production") return undefined;
-  // Local development has no SMTP configured. Never leak the code in production.
-  console.info(`[auth] Signup verification code: ${code}`);
   return code;
 }
 
@@ -40,6 +43,16 @@ export function loadUsers(): User[] {
 function loadPending(): PendingSignup[] {
   const list = readJson<PendingSignup[]>(FILES.pendingSignups, []);
   return Array.isArray(list) ? list : [];
+}
+
+function loadPendingResets(): PendingPasswordReset[] {
+  const list = readJson<PendingPasswordReset[]>(FILES.passwordResets, []);
+  return Array.isArray(list) ? list : [];
+}
+
+function sessionVersion(user: User) {
+  const value = user.passwordChangedAt ? Date.parse(user.passwordChangedAt) : 0;
+  return Number.isFinite(value) ? value : 0;
 }
 
 function hashPassword(password: string) {
@@ -100,6 +113,7 @@ export function makeUserSession(user: User): string {
     email: user.email,
     csrf: crypto.randomBytes(24).toString("hex"),
     exp: Date.now() + SESSION_TTL_MS,
+    ver: sessionVersion(user),
   };
   const body = b64url(JSON.stringify(payload));
   return `${body}.${sign(body)}`;
@@ -128,6 +142,7 @@ export function getCurrentUser(): PublicUser | null {
   if (!session) return null;
   const user = getUserById(session.sub);
   if (!user || normalizeEmail(user.email) !== normalizeEmail(session.email)) return null;
+  if ((session.ver ?? 0) !== sessionVersion(user)) return null;
   return publicUser(user);
 }
 
@@ -149,6 +164,17 @@ export function clearUserSessionCookie() {
   cookies().set(USER_COOKIE, "", { ...userCookieOptions(), maxAge: 0 });
 }
 
+function validateNewPassword(password: unknown, confirmPassword?: unknown): Errors {
+  const errors: Errors = {};
+  const value = String(password || "");
+  const confirmation = confirmPassword === undefined ? value : String(confirmPassword || "");
+  if (value.length < 8) errors.password = "Use at least 8 characters.";
+  else if (value.length > 200) errors.password = "Password is too long.";
+  else if (!/[A-Za-z]/.test(value) || !/\d/.test(value)) errors.password = "Include at least one letter and one number.";
+  if (value !== confirmation) errors.confirmPassword = "Passwords do not match.";
+  return errors;
+}
+
 function validateSignup(input: {
   name: unknown;
   email: unknown;
@@ -161,15 +187,11 @@ function validateSignup(input: {
   const email = normalizeEmail(input.email);
   const phone = normalizePhone(input.phone);
   const password = String(input.password || "");
-  const confirmPassword = input.confirmPassword === undefined ? password : String(input.confirmPassword || "");
 
   if (name.length < 2) errors.name = "Please enter your full name.";
   if (!EMAIL_RE.test(email)) errors.email = "Enter a valid email address.";
   if (phone && !BD_PHONE_RE.test(phone)) errors.phone = "Enter a valid Bangladeshi mobile number.";
-  if (password.length < 8) errors.password = "Use at least 8 characters.";
-  else if (password.length > 200) errors.password = "Password is too long.";
-  else if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) errors.password = "Include at least one letter and one number.";
-  if (password !== confirmPassword) errors.confirmPassword = "Passwords do not match.";
+  Object.assign(errors, validateNewPassword(password, input.confirmPassword));
 
   return { errors, name, email, phone, password };
 }
@@ -303,6 +325,146 @@ export async function verifySignupCode(body: any): Promise<{ ok: true; user: Use
   );
 
   return { ok: true, user };
+}
+
+export async function startPasswordReset(rawEmail: unknown): Promise<{ ok: true; devCode?: string } | { ok: false; errors: Errors }> {
+  const email = normalizeEmail(rawEmail);
+  if (!EMAIL_RE.test(email)) return { ok: false, errors: { email: "Enter a valid email address." } };
+
+  const user = findUserByEmail(email);
+  if (!user) return { ok: true };
+
+  const now = Date.now();
+  const existing = loadPendingResets().find((p) => normalizeEmail(p.email) === email);
+  if (existing && now - existing.lastSentAt < RESET_RESEND_COOLDOWN_MS) return { ok: true };
+
+  const code = newCode();
+  const record: PendingPasswordReset = {
+    email,
+    userId: user.id,
+    codeHash: hashCode(email, code),
+    expiresAt: now + RESET_CODE_TTL_MS,
+    attempts: 0,
+    createdAt: new Date(now).toISOString(),
+    lastSentAt: now,
+  };
+  await updateJson<PendingPasswordReset[]>(FILES.passwordResets, [], (current) => [
+    ...(Array.isArray(current) ? current.filter((p) => normalizeEmail(p.email) !== email && p.expiresAt > now) : []),
+    record,
+  ]);
+  return { ok: true, devCode: exposeDevCode(code) };
+}
+
+export async function resendPasswordResetCode(rawEmail: unknown): Promise<{ ok: true; devCode?: string } | { ok: false; errors: Errors }> {
+  const email = normalizeEmail(rawEmail);
+  if (!EMAIL_RE.test(email)) return { ok: false, errors: { email: "Enter a valid email address." } };
+  if (!findUserByEmail(email)) return { ok: true };
+
+  const existing = loadPendingResets().find((p) => normalizeEmail(p.email) === email);
+  if (!existing) return { ok: true };
+  const now = Date.now();
+  if (now - existing.lastSentAt < RESET_RESEND_COOLDOWN_MS) return { ok: true };
+
+  const code = newCode();
+  await updateJson<PendingPasswordReset[]>(FILES.passwordResets, [], (current) =>
+    (Array.isArray(current) ? current : []).map((p) =>
+      normalizeEmail(p.email) === email
+        ? { ...p, codeHash: hashCode(email, code), expiresAt: now + RESET_CODE_TTL_MS, attempts: 0, lastSentAt: now }
+        : p
+    )
+  );
+  return { ok: true, devCode: exposeDevCode(code) };
+}
+
+export async function resetPassword(body: any): Promise<{ ok: true; user: User } | { ok: false; errors: Errors }> {
+  const email = normalizeEmail(body?.email);
+  const code = safeText(body?.code, 12).replace(/\D/g, "");
+  const password = String(body?.password || "");
+  const errors: Errors = {};
+  if (!EMAIL_RE.test(email)) errors.email = "Enter a valid email address.";
+  if (code.length !== 6) errors.code = "Enter the 6-digit reset code.";
+  Object.assign(errors, validateNewPassword(password, body?.confirmPassword));
+  if (Object.keys(errors).length) return { ok: false, errors };
+
+  const pending = loadPendingResets().find((p) => normalizeEmail(p.email) === email);
+  if (!pending) return { ok: false, errors: { form: "This reset request is no longer valid. Start again." } };
+
+  const now = Date.now();
+  if (pending.expiresAt < now) {
+    await updateJson<PendingPasswordReset[]>(FILES.passwordResets, [], (current) =>
+      (Array.isArray(current) ? current : []).filter((p) => normalizeEmail(p.email) !== email)
+    );
+    return { ok: false, errors: { form: "The reset code has expired. Start again to get a new one." } };
+  }
+  if (pending.attempts >= MAX_RESET_CODE_ATTEMPTS) {
+    return { ok: false, errors: { form: "Too many incorrect codes. Start the reset again." } };
+  }
+  if (!safeEqual(hashCode(email, code), pending.codeHash)) {
+    await updateJson<PendingPasswordReset[]>(FILES.passwordResets, [], (current) =>
+      (Array.isArray(current) ? current : []).map((p) => (normalizeEmail(p.email) === email ? { ...p, attempts: p.attempts + 1 } : p))
+    );
+    const remaining = Math.max(0, MAX_RESET_CODE_ATTEMPTS - (pending.attempts + 1));
+    return { ok: false, errors: { code: `That code is not correct. ${remaining} attempt${remaining === 1 ? "" : "s"} left.` } };
+  }
+
+  const existing = getUserById(pending.userId);
+  if (!existing || normalizeEmail(existing.email) !== email) {
+    await updateJson<PendingPasswordReset[]>(FILES.passwordResets, [], (current) =>
+      (Array.isArray(current) ? current : []).filter((p) => normalizeEmail(p.email) !== email)
+    );
+    return { ok: false, errors: { form: "This account no longer exists. Please contact support." } };
+  }
+
+  const passwordChangedAt = new Date().toISOString();
+  let users: User[];
+  try {
+    users = await updateJson<User[]>(FILES.users, [], (current) => {
+      const list = Array.isArray(current) ? current : [];
+      if (!list.some((u) => u.id === existing.id)) throw new Error("Account not found");
+      return list.map((u) =>
+        u.id === existing.id ? { ...u, passwordHash: hashPassword(password), passwordChangedAt } : u
+      );
+    });
+  } catch {
+    return { ok: false, errors: { form: "We could not update your password. Please try again." } };
+  }
+
+  await updateJson<PendingPasswordReset[]>(FILES.passwordResets, [], (current) =>
+    (Array.isArray(current) ? current : []).filter((p) => normalizeEmail(p.email) !== email)
+  );
+  const updated = users.find((u) => u.id === existing.id);
+  if (!updated) return { ok: false, errors: { form: "We could not update your password. Please try again." } };
+  return { ok: true, user: updated };
+}
+
+export async function changePassword(userId: unknown, body: any): Promise<{ ok: true; user: User } | { ok: false; errors: Errors }> {
+  const id = safeText(userId, 80);
+  const user = getUserById(id);
+  if (!user) return { ok: false, errors: { form: "Please sign in again to continue." } };
+
+  const currentPassword = String(body?.currentPassword || "");
+  if (!verifyPasswordHash(currentPassword, user.passwordHash)) {
+    return { ok: false, errors: { currentPassword: "Your current password is not correct." } };
+  }
+
+  const password = String(body?.newPassword || "");
+  const errors = validateNewPassword(password, body?.confirmPassword);
+  if (Object.keys(errors).length) return { ok: false, errors };
+
+  const passwordChangedAt = new Date().toISOString();
+  let users: User[];
+  try {
+    users = await updateJson<User[]>(FILES.users, [], (current) => {
+      const list = Array.isArray(current) ? current : [];
+      return list.map((u) => (u.id === user.id ? { ...u, passwordHash: hashPassword(password), passwordChangedAt } : u));
+    });
+  } catch {
+    return { ok: false, errors: { form: "We could not update your password. Please try again." } };
+  }
+
+  const updated = users.find((u) => u.id === user.id);
+  if (!updated) return { ok: false, errors: { form: "We could not update your password. Please try again." } };
+  return { ok: true, user: updated };
 }
 
 export async function loginUser(body: any): Promise<{ ok: true; user: User } | { ok: false; errors: Errors }> {

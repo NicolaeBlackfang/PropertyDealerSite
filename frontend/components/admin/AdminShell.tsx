@@ -12,6 +12,7 @@ const groups = [
       { href: "/admin/dashboard", label: "Dashboard", icon: "grid" },
       { href: "/admin/listings", label: "Listings", icon: "home" },
       { href: "/admin/inquiries", label: "Inquiries", icon: "chat" },
+      { href: "/admin/users", label: "Users", icon: "users" },
     ],
   },
   {
@@ -19,6 +20,7 @@ const groups = [
     items: [
       { href: "/admin/settings", label: "Site settings", icon: "sliders" },
       { href: "/admin/notifications", label: "Notifications", icon: "chat" },
+      { href: "/admin/deployment", label: "Deployment", icon: "server" },
       { href: "/admin/audit", label: "Audit viewer", icon: "grid" },
       { href: "/", label: "View website", icon: "arrow" },
     ],
@@ -41,10 +43,24 @@ function NavIcon({ name }: { name: string }) {
       </svg>
     );
   }
+  if (name === "users") {
+    return (
+      <svg {...common}>
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM20 20v-1.5a3.5 3.5 0 0 0-2.6-3.38M16 4.2a3.5 3.5 0 0 1 0 6.6" />
+      </svg>
+    );
+  }
   if (name === "sliders") {
     return (
       <svg {...common}>
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M10 14v6" />
+      </svg>
+    );
+  }
+  if (name === "server") {
+    return (
+      <svg {...common}>
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4 5h16v5H4V5Zm0 9h16v5H4v-5Zm3-7h.01M7 14h.01M10 12.5h4M10 17.5h4" />
       </svg>
     );
   }

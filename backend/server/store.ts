@@ -13,9 +13,12 @@ export const FILES = {
   inquiries: path.join(DATA_DIR, "inquiries.json"),
   users: path.join(DATA_DIR, "users.json"),
   pendingSignups: path.join(DATA_DIR, "pending-signups.json"),
+  passwordResets: path.join(DATA_DIR, "password-resets.json"),
   favorites: path.join(DATA_DIR, "favorites.json"),
   views: path.join(DATA_DIR, "views.json"),
   notifications: path.join(DATA_DIR, "notifications.json"),
+  presence: path.join(DATA_DIR, "presence.json"),
+  userLogs: path.join(DATA_DIR, "user-logs.json"),
 };
 
 function ensureDir(dir: string) {
@@ -50,7 +53,13 @@ function backupJson(file: string) {
 export function writeJson(file: string, value: unknown) {
   ensureDir(path.dirname(file));
   backupJson(file);
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  writeJsonQuiet(file, value);
+}
+
+/** Atomic write without a backup, for high-frequency files such as presence. */
+export function writeJsonQuiet(file: string, value: unknown) {
+  ensureDir(path.dirname(file));
+  const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(value, null, 2), "utf8");
   fs.renameSync(tmp, file);
 }
@@ -75,6 +84,15 @@ export async function updateJson<T>(file: string, fallback: T, updater: (current
     const current = readJson<T>(file, fallback);
     const next = await updater(current);
     writeJson(file, next);
+    return next;
+  });
+}
+
+export async function updateJsonQuiet<T>(file: string, fallback: T, updater: (current: T) => Promise<T> | T): Promise<T> {
+  return withFileLock(file, async () => {
+    const current = readJson<T>(file, fallback);
+    const next = await updater(current);
+    writeJsonQuiet(file, next);
     return next;
   });
 }

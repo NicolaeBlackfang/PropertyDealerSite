@@ -51,6 +51,7 @@ export function readSession(): SessionPayload | null {
     if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
     const payload = JSON.parse(unb64url(body)) as SessionPayload;
     if (!payload?.email || !payload?.exp || payload.exp < Date.now()) return null;
+    if (ADMIN_EMAIL && payload.email !== ADMIN_EMAIL) return null;
     return payload;
   } catch {
     return null;

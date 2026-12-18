@@ -25,7 +25,9 @@
     "description": "Demo listing. Replace with real content.",
     "mapEmbedUrl": "",
     "updatedAt": "2026-12-12T17:58:22.701Z",
-    "createdAt": "2026-12-12T17:38:16.072Z"
+    "createdAt": "2026-12-12T17:38:16.072Z",
+    "videos": [],
+    "floorPlans": []
   },
   {
     "id": 2,
@@ -51,10 +53,13 @@
       }
     ],
     "description": "Demo listing. Replace with real content.",
-    "mapEmbedUrl": "",
-    "updatedAt": "2026-12-13T16:13:57.812Z",
+    "mapEmbedUrl": "https://www.google.com/maps/place/Sarighat+lake/@23.6552192,90.4364032,8322m/data=!3m1!1e3!4m6!3m5!1s0x3755bb2cbff73433:0x3958de1a2c9e26a2!8m2!3d23.6577934!4d90.4313582!16s%2Fg%2F11v18xn_mm?entry=ttu&g_ep=EgoyMDI2MTIxNC4wIKXMDSoASAFQAw%3D%3D",
+    "updatedAt": "2026-12-17T15:32:55.693Z",
     "createdAt": "2026-12-12T17:36:03.480Z",
     "areaUnit": "sqft",
-    "details": []
+    "details": [],
+    "videos": [],
+    "floorPlans": [],
+    "videoUrl": ""
   }
 ]

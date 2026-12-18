@@ -127,7 +127,7 @@ export function PropertyGallery({ images, title, contain = false }: { images: Ga
             <button
               type="button"
               onClick={() => setLightbox(false)}
-              className="absolute -top-11 right-0 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
+              className="absolute right-2 top-2 z-10 rounded-lg bg-slate-950/70 px-3 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-slate-950/90"
             >
               Close
             </button>

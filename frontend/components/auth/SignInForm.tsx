@@ -61,6 +61,9 @@ export function SignInForm({ next = "/account" }: { next?: string }) {
           placeholder="Your password"
           required
         />
+        <div className="mt-2 text-right">
+          <Link href="/forgot-password" className="text-xs font-medium text-brand hover:text-brand-dark">Forgot password?</Link>
+        </div>
       </div>
       {status.type === "error" ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{status.text}</p>

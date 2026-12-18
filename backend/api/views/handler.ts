@@ -3,10 +3,11 @@ import { loadProperties } from "@backend/server/data";
 import { recordPropertyView } from "@backend/server/views";
 import { rateLimit } from "@backend/server/rateLimit";
 import { safeText } from "@shared/text";
+import { clientRateKey } from "@backend/server/request";
 
 export async function handleViewPost(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const limit = rateLimit(`view:${ip}`, { windowMs: 60 * 1000, max: 30 });
+  const rateKey = clientRateKey(req);
+  const limit = rateLimit(`view:${rateKey}`, { windowMs: 60 * 1000, max: 30 });
   if (!limit.ok) return NextResponse.json({ ok: false }, { status: 429 });
 
   let body: any;

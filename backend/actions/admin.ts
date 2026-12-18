@@ -9,9 +9,11 @@ import { rateLimit } from "@backend/server/rateLimit";
 import { appendInquiryMessage, markInquiryRead } from "@backend/server/messages";
 import { loadInquiries, loadProperties, loadSettings, nextPropertyId, normalizePropertyImages, normalizePropertyMedia, parseListingBody, saveInquiries, saveProperties, saveSettings, uniqueSlug } from "@backend/server/data";
 import { safeText } from "@shared/text";
+import { toGoogleMapsEmbedUrl } from "@shared/maps";
 import { detectImageType, detectVideoType } from "@backend/server/uploads";
-import { notifyAdminReply } from "@backend/server/notifications";
+import { clearNotifications, deleteNotification, notifyAdminReply } from "@backend/server/notifications";
 import { UPLOADS_DIR } from "@backend/server/config";
+import { clientRateKey } from "@backend/server/request";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
@@ -48,10 +50,10 @@ export async function loginAction(formData: FormData) {
   requireCsrf(formData);
   const email = safeText(formData.get("email"), 200).toLowerCase();
   const password = String(formData.get("password") || "");
-  const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const rl = rateLimit(`admin-login:${ip}:${email || "unknown"}`, { windowMs: 10 * 60 * 1000, max: 10 });
-  const ipRl = rateLimit(`admin-login-ip:${ip}`, { windowMs: 10 * 60 * 1000, max: 30 });
-  if (!rl.ok || !ipRl.ok) redirect(`${ADMIN_PATH}/login?error=${encodeURIComponent("Too many attempts. Try again later.")}`);
+  const rateKey = clientRateKey({ headers: headers() });
+  const rl = rateLimit(`admin-login:${rateKey}:${email || "unknown"}`, { windowMs: 10 * 60 * 1000, max: 10 });
+  const keyRl = rateLimit(`admin-login-key:${rateKey}`, { windowMs: 10 * 60 * 1000, max: 30 });
+  if (!rl.ok || !keyRl.ok) redirect(`${ADMIN_PATH}/login?error=${encodeURIComponent("Too many attempts. Try again later.")}`);
   if (!adminConfigured() || email !== ADMIN_EMAIL || !verifyPassword(password)) {
     audit("admin.login.failure", { email });
     redirect(`${ADMIN_PATH}/login?error=${encodeURIComponent("Invalid email or password.")}`);
@@ -67,6 +69,7 @@ export async function logoutAction() {
 }
 
 export async function saveListingAction(formData: FormData) {
+  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
   const idRaw = safeText(formData.get("id"), 40);
   const properties = loadProperties();
   const existing = idRaw ? properties.find((p) => String(p.id) === idRaw) || null : null;
@@ -212,6 +215,7 @@ export async function saveListingAction(formData: FormData) {
 }
 
 export async function deleteListingAction(formData: FormData) {
+  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
   const id = Number(formData.get("id"));
   const properties = loadProperties();
   const idx = properties.findIndex((p) => p.id === id);
@@ -310,14 +314,31 @@ export async function markInquiryReadAction(id: string) {
   return markInquiryRead(safeText(id, 80), "admin");
 }
 
+export async function deleteNotificationAction(formData: FormData) {
+  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  const id = safeText(formData.get("id"), 80);
+  if (!id) redirect(`${ADMIN_PATH}/notifications?error=${encodeURIComponent("Notification not found.")}`);
+  const removed = await deleteNotification(id);
+  audit("admin.notification.delete", { id, removed });
+  redirect(`${ADMIN_PATH}/notifications?${removed ? "deleted=1" : `error=${encodeURIComponent("Notification not found.")}`}`);
+}
+
+export async function clearNotificationsAction() {
+  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  const count = await clearNotifications();
+  audit("admin.notification.clear", { count });
+  redirect(`${ADMIN_PATH}/notifications?cleared=${count}`);
+}
+
 export async function saveSettingsAction(formData: FormData) {
+  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
   const current = loadSettings();
   const body = Object.fromEntries(formData.entries());
   const services: { title: string; description: string }[] = [];
   for (let i = 0; i < 12; i++) {
     const title = safeText((body as any)[`service_title_${i}`], 80);
     const description = safeText((body as any)[`service_desc_${i}`], 400);
-    if (title || description) services.push({ title, description });
+    if (title && description) services.push({ title, description });
   }
   const next = {
     ...current,
@@ -329,8 +350,8 @@ export async function saveSettingsAction(formData: FormData) {
     whatsappNumber: safeText((body as any).whatsappNumber, 60),
     email: safeText((body as any).email, 200),
     address: safeText((body as any).address, 500),
-    logoUrl: safeText((body as any).logoUrl, 1000),
-    googleMapsEmbedUrl: safeText((body as any).googleMapsEmbedUrl, 2000),
+    logoUrl: current.logoUrl,
+    googleMapsEmbedUrl: toGoogleMapsEmbedUrl(safeText((body as any).googleMapsEmbedUrl, 2000)),
     aboutText: safeText((body as any).aboutText, 20000),
     services: services.length ? services : current.services,
   };

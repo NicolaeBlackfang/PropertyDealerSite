@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { rateLimit } from "@backend/server/rateLimit";
-import { loginUser, publicUser, setUserSessionCookie } from "@backend/server/users";
+import { findUserByEmail, loginUser, publicUser, setUserSessionCookie } from "@backend/server/users";
 import { audit } from "@backend/server/audit";
+import { clientRateKey } from "@backend/server/request";
 
 export async function handleLoginPost(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const rl = rateLimit(`auth-login:${ip}`, { windowMs: 15 * 60 * 1000, max: 12 });
+  const rateKey = clientRateKey(req);
+  const rl = rateLimit(`auth-login:${rateKey}`, { windowMs: 15 * 60 * 1000, max: 12 });
   if (!rl.ok) {
     return NextResponse.json(
       { ok: false, errors: { form: "Too many sign-in attempts. Please try again later." } },
@@ -23,11 +24,12 @@ export async function handleLoginPost(req: Request) {
   const result = await loginUser(body || {});
   if (!result.ok) {
     const email = String(body?.email || "").toLowerCase().slice(0, 200);
-    audit("user.login.failure", { ip, email });
+    const existing = findUserByEmail(email);
+    audit("user.login.failure", { email, ...(existing ? { userId: existing.id } : {}) });
     return NextResponse.json({ ok: false, errors: (result as any).errors }, { status: 401 });
   }
 
   setUserSessionCookie(result.user);
-  audit("user.login.success", { ip, email: result.user.email });
+  audit("user.login.success", { email: result.user.email, userId: result.user.id });
   return NextResponse.json({ ok: true, user: publicUser(result.user) });
 }

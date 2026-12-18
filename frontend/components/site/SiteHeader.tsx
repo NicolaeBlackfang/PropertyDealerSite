@@ -7,11 +7,15 @@ import { whatsappLink } from "@shared/format";
 import { t } from "@shared/i18n";
 import type { Lang, PublicUser, Settings } from "@shared/types";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { PresenceHeartbeat } from "@/components/account/PresenceHeartbeat";
 
 export function SiteHeader({ settings, user = null, lang = "en" }: { settings: Settings; user?: PublicUser | null; lang?: Lang }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const tr = (key: string) => t(lang, key);
+  const phone = String(settings.phone || "").trim();
+  const email = String(settings.email || "").trim();
+  const whatsapp = whatsappLink(settings.whatsappNumber, "Hello, I am interested in a property.");
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -95,6 +99,7 @@ export function SiteHeader({ settings, user = null, lang = "en" }: { settings: S
 
   return (
     <>
+      {user ? <PresenceHeartbeat /> : null}
       <div className="hidden bg-slate-950 text-slate-300 md:block">
         <div className="container-page flex h-9 items-center justify-between gap-4 text-[11px]">
           <div className="flex items-center gap-4">
@@ -106,8 +111,8 @@ export function SiteHeader({ settings, user = null, lang = "en" }: { settings: S
             <span>Dhaka &middot; Gazipur</span>
           </div>
           <div className="flex items-center gap-4">
-            {settings.phone ? <a href={`tel:${settings.phone}`} className="font-medium tracking-wide text-slate-200 hover:text-white">{settings.phone}</a> : null}
-            {settings.email ? <a href={`mailto:${settings.email}`} className="hidden text-slate-400 hover:text-white sm:inline">{settings.email}</a> : null}
+            {phone ? <a href={`tel:${phone}`} className="font-medium tracking-wide text-slate-200 hover:text-white">{phone}</a> : null}
+            {email ? <a href={`mailto:${email}`} className="hidden break-all text-slate-400 hover:text-white sm:inline">{email}</a> : null}
           </div>
         </div>
       </div>
@@ -145,17 +150,19 @@ export function SiteHeader({ settings, user = null, lang = "en" }: { settings: S
             <div className="hidden lg:block">
               <LanguageSwitcher lang={lang} />
             </div>
-            <a
-              href={whatsappLink(settings.whatsappNumber, "Hello, I am interested in a property.")}
-              target="_blank"
-              rel="noopener"
-              className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-brand xl:inline-flex"
-            >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5l-4 4v-4Z" />
-              </svg>
-              {tr("common.whatsapp")}
-            </a>
+            {whatsapp ? (
+              <a
+                href={whatsapp}
+                target="_blank"
+                rel="noopener"
+                className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-teal-200 hover:bg-teal-50 hover:text-brand xl:inline-flex"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5l-4 4v-4Z" />
+                </svg>
+                {tr("common.whatsapp")}
+              </a>
+            ) : null}
 
             {user ? (
               <div className="relative hidden lg:block" ref={accountRef}>
@@ -342,10 +349,24 @@ export function SiteHeader({ settings, user = null, lang = "en" }: { settings: S
               )}
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
-              <a href={`tel:${settings.phone}`} className="btn-outline justify-center !min-h-[44px]">{tr("common.call")}</a>
-              <a href={whatsappLink(settings.whatsappNumber, "Hello, I am interested in a property.")} target="_blank" rel="noopener" className="btn-primary justify-center !min-h-[44px]">{tr("common.whatsapp")}</a>
-            </div>
+            {phone || whatsapp ? (
+              <div className="mt-5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
+                {phone ? (
+                  <a href={`tel:${phone}`} className="btn-outline justify-center !min-h-[44px]">{tr("common.call")}</a>
+                ) : (
+                  <Link href="/contact" onClick={() => setOpen(false)} className="btn-outline justify-center !min-h-[44px]">{tr("nav.contact")}</Link>
+                )}
+                {whatsapp ? (
+                  <a href={whatsapp} target="_blank" rel="noopener" className="btn-primary justify-center !min-h-[44px]">{tr("common.whatsapp")}</a>
+                ) : (
+                  <Link href="/contact" onClick={() => setOpen(false)} className="btn-primary justify-center !min-h-[44px]">{tr("common.sendInquiry")}</Link>
+                )}
+              </div>
+            ) : (
+              <div className="mt-5 border-t border-slate-100 pt-4">
+                <Link href="/contact" onClick={() => setOpen(false)} className="btn-primary justify-center !min-h-[44px]">{tr("common.sendInquiry")}</Link>
+              </div>
+            )}
           </div>
 
           <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4 text-xs text-slate-500">

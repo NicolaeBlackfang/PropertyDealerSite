@@ -317,8 +317,11 @@ export function ListingForm({ property }: { property?: Property }) {
       </Card>
 
       <Card title="Map" description="Optional embedded map for the property location.">
-        <label className="label" htmlFor="mapEmbedUrl">Google Maps embed URL</label>
-        <input id="mapEmbedUrl" name="mapEmbedUrl" className="field" defaultValue={p?.mapEmbedUrl || ""} placeholder="https://www.google.com/maps/embed?pb=…" />
+        <label className="label" htmlFor="mapEmbedUrl">Google Maps URL</label>
+        <input id="mapEmbedUrl" name="mapEmbedUrl" className="field" defaultValue={p?.mapEmbedUrl || ""} placeholder="Paste a Google Maps share link or embed code" />
+        <p className="mt-2 text-xs leading-relaxed text-slate-500">
+          Paste the normal share link from Google Maps (for example a <code className="rounded bg-slate-100 px-1">google.com/maps/place/…</code> link) or the full embed code. It is converted to an embeddable map automatically.
+        </p>
       </Card>
 
       <Card title="Video tour" description="Add a YouTube/Vimeo link, a direct video URL, or upload a short local video.">

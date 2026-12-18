@@ -1,5 +1,6 @@
 import { FILES, readJson, writeJson, updateJson } from "./store";
 import { isValidHttpUrl, safeText, slugify } from "../../shared/text";
+import { toGoogleMapsEmbedUrl } from "../../shared/maps";
 import { stableImageId, uid } from "./ids";
 import type { Inquiry, InquiryMessage, Property, PropertyDetail, PropertyImage, PropertyMedia, Settings } from "../../shared/types";
 import { PORT } from "./config";
@@ -30,7 +31,7 @@ export function loadSettings(): Settings {
     email: pick(file.email, env.CONTACT_EMAIL, "", 200),
     address: safeText(file.address, 500) || "",
     logoUrl: safeText(file.logoUrl, 1000) || "",
-    googleMapsEmbedUrl: pick(file.googleMapsEmbedUrl, env.GOOGLE_MAPS_EMBED_URL, "", 2000),
+    googleMapsEmbedUrl: toGoogleMapsEmbedUrl(pick(file.googleMapsEmbedUrl, env.GOOGLE_MAPS_EMBED_URL, "", 2000)),
     aboutText: safeText(file.aboutText, 20000) || "",
     services: Array.isArray(file.services) ? file.services.map((s: any) => ({ title: safeText(s?.title, 80), description: safeText(s?.description, 400) })).filter((s) => s.title || s.description) : [],
   };
@@ -114,6 +115,7 @@ export function loadProperties(): Property[] {
     videos: normalizePropertyMedia(p.videos, p.title),
     floorPlans: normalizePropertyImages(p.floorPlans, `${p.title} floor plan`),
     videoUrl: safeMediaUrl(p.videoUrl) || undefined,
+    mapEmbedUrl: toGoogleMapsEmbedUrl(p.mapEmbedUrl) || undefined,
   }));
 }
 
@@ -129,6 +131,7 @@ export function propertyForView(p: Property): Property {
     videos: normalizePropertyMedia(p.videos, p.title),
     floorPlans: normalizePropertyImages(p.floorPlans, `${p.title} floor plan`),
     videoUrl: safeMediaUrl(p.videoUrl) || undefined,
+    mapEmbedUrl: toGoogleMapsEmbedUrl(p.mapEmbedUrl) || undefined,
     viewCount: views[p.slug] || p.viewCount || 0,
   };
 }
@@ -238,7 +241,7 @@ export function saveInquiries(list: Inquiry[]) {
   writeJson(FILES.inquiries, list);
 }
 
-export async function createInquiry(body: any, meta: { ip?: string; userAgent?: string; userId?: string; accountEmail?: string } = {}) {
+export async function createInquiry(body: any, meta: { userAgent?: string; userId?: string; accountEmail?: string } = {}) {
   const name = safeText(body.name, 120);
   const phone = String(body.phone || "").replace(/[\s-]/g, "");
   const email = safeText(body.email, 200) || safeText(meta.accountEmail, 200);
@@ -276,7 +279,7 @@ export async function createInquiry(body: any, meta: { ip?: string; userAgent?: 
     unreadForAdmin: 1,
     unreadForCustomer: 0,
     adminDeletedAt: null,
-    meta: { ip: safeText(meta.ip || "", 80) || null, userAgent: safeText(meta.userAgent || "", 300) || null, userId: safeText(meta.userId || "", 80) || null },
+    meta: { userAgent: safeText(meta.userAgent || "", 300) || null, userId: safeText(meta.userId || "", 80) || null },
   };
   const firstMessage: InquiryMessage = {
     id: uid("msg"),
@@ -315,7 +318,8 @@ export function parseListingBody(body: any, existing?: Property | null) {
   const description = safeText(body.description, 10000);
   const details = normalizePropertyDetails(body.details);
   const areaUnit = safeText(body.areaUnit, 20) || existing?.areaUnit || "sqft";
-  const mapEmbedUrl = safeText(body.mapEmbedUrl, 1000);
+  const mapEmbedUrlRaw = safeText(body.mapEmbedUrl, 1000);
+  const mapEmbedUrl = toGoogleMapsEmbedUrl(mapEmbedUrlRaw);
   const videoUrl = safeText(body.videoUrl, 1000);
   const status = safeText(body.status, 30) || "available";
   const featured = body.featured === "1" || body.featured === "on" || body.featured === true;
@@ -333,7 +337,7 @@ export function parseListingBody(body: any, existing?: Property | null) {
   if (location.length < 2) errors.location = "Location is required.";
   if (!allowedStatus.includes(status)) errors.status = "Select a valid status.";
   if (!allowedAreaUnits.includes(areaUnit)) errors.areaUnit = "Select a valid area unit.";
-  if (!isValidHttpUrl(mapEmbedUrl)) errors.mapEmbedUrl = "Enter a valid URL.";
+  if (mapEmbedUrlRaw && !mapEmbedUrl) errors.mapEmbedUrl = "Enter a valid Google Maps link or embed URL.";
   if (videoUrl && !safeMediaUrl(videoUrl)) errors.videoUrl = "Enter a valid video URL.";
 
   return {

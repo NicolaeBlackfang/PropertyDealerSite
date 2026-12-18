@@ -194,7 +194,7 @@ export function InquiriesBoard({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-sm font-semibold text-slate-900">{i.name}</span>
+                    <span className="max-w-[180px] truncate text-sm font-semibold text-slate-900" title={i.name}>{i.name}</span>
                     <StatusPill status={status} />
                     <span className="text-xs text-slate-400" suppressHydrationWarning>
                       {formatDate(i.lastMessageAt || i.createdAt)}
@@ -269,7 +269,7 @@ export function InquiriesBoard({
                               <span aria-hidden="true">·</span>
                               <span suppressHydrationWarning>{formatDate(m.createdAt)}</span>
                             </div>
-                            <p className="mt-1 whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                            <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{m.body}</p>
                           </div>
                         </div>
                       ))}

@@ -14,6 +14,10 @@ export default function HomePage() {
   const featured = loadProperties().filter((p) => p.featured && p.status !== "hidden").map(propertyForView).slice(0, 6);
   const services = (settings.services || []).slice(0, 3);
   const types = ["apartment", "house", "plot", "commercial"];
+  const phone = String(settings.phone || "").trim();
+  const address = String(settings.address || "").trim();
+  const heroWhatsapp = whatsappLink(settings.whatsappNumber, "Hello, I need help finding a property.");
+  const ctaWhatsapp = whatsappLink(settings.whatsappNumber, "Hello, I want to find a property.");
 
   return (
     <>
@@ -39,8 +43,9 @@ export default function HomePage() {
                   <p className="text-sm font-medium text-white">Need help finding the right property?</p>
                   <p className="mt-2 text-sm text-slate-300">Tell us your budget and preferred area. We’ll suggest suitable options.</p>
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <a href={`tel:${settings.phone}`} className="btn-outline-light">Call now</a>
-                    <a href={whatsappLink(settings.whatsappNumber, "Hello, I need help finding a property.")} target="_blank" rel="noopener" className="btn-primary">WhatsApp</a>
+                    {phone ? <a href={`tel:${phone}`} className="btn-outline-light">Call now</a> : null}
+                    {heroWhatsapp ? <a href={heroWhatsapp} target="_blank" rel="noopener" className="btn-primary">WhatsApp</a> : null}
+                    {!phone && !heroWhatsapp ? <Link href="/contact" className="btn-primary">Send an inquiry</Link> : null}
                   </div>
                 </div>
               </div>
@@ -115,10 +120,10 @@ export default function HomePage() {
               <div className="rounded-3xl bg-slate-900 p-8 text-white md:p-10">
                 <p className="text-sm font-medium uppercase tracking-[0.18em] text-teal-300">Let’s talk</p>
                 <h2 className="mt-3 font-display text-3xl font-semibold leading-tight md:text-4xl">Ready to find your next property?</h2>
-                <p className="mt-4 max-w-xl text-slate-300">Call or WhatsApp us with your preferred area, budget, and property type. We’ll help you find the right option.</p>
+                <p className="mt-4 max-w-xl text-slate-300">Tell us your preferred area, budget, and property type. We’ll help you find the right option.</p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <a href={`tel:${settings.phone}`} className="btn-outline-light">Call us</a>
-                  <a href={whatsappLink(settings.whatsappNumber, "Hello, I want to find a property.")} target="_blank" rel="noopener" className="btn-primary">WhatsApp us</a>
+                  {phone ? <a href={`tel:${phone}`} className="btn-outline-light">Call us</a> : null}
+                  {ctaWhatsapp ? <a href={ctaWhatsapp} target="_blank" rel="noopener" className="btn-primary">WhatsApp us</a> : null}
                   <Link href="/contact" className="btn-outline-light">Send inquiry</Link>
                 </div>
               </div>
@@ -129,10 +134,12 @@ export default function HomePage() {
                   <li className="flex gap-3"><span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-teal-100 text-teal-700">✓</span><span>Support for buying, selling, and renting.</span></li>
                   <li className="flex gap-3"><span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-teal-100 text-teal-700">✓</span><span>Local focus in Dhaka and Gazipur areas.</span></li>
                 </ul>
-                <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
-                  <p className="font-medium text-slate-900">Office</p>
-                  <p className="mt-1">{settings.address}</p>
-                </div>
+                {address ? (
+                  <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
+                    <p className="font-medium text-slate-900">Office</p>
+                    <p className="mt-1">{address}</p>
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>

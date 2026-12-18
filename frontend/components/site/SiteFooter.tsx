@@ -5,6 +5,10 @@ import { t } from "@shared/i18n";
 
 export function SiteFooter({ settings, lang = "en" }: { settings: Settings; lang?: Lang }) {
   const tr = (key: string) => t(lang, key);
+  const phone = String(settings.phone || "").trim();
+  const email = String(settings.email || "").trim();
+  const address = String(settings.address || "").trim();
+  const whatsapp = whatsappLink(settings.whatsappNumber, "Hello, I would like to know more.");
   return (
     <footer className="border-t border-slate-200 bg-slate-950 text-slate-300">
       <div className="container-page grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
@@ -29,15 +33,20 @@ export function SiteFooter({ settings, lang = "en" }: { settings: Settings; lang
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-white">{tr("footer.contact")}</h2>
           <ul className="mt-4 space-y-3 text-sm">
-            <li><a className="text-slate-400 hover:text-white" href={`tel:${settings.phone}`}>{settings.phone}</a></li>
-            <li><a className="text-slate-400 hover:text-white" href={`mailto:${settings.email}`}>{settings.email}</a></li>
-            <li className="text-slate-400">{settings.address}</li>
+            {phone ? <li><a className="break-all text-slate-400 hover:text-white" href={`tel:${phone}`}>{phone}</a></li> : null}
+            {email ? <li><a className="break-all text-slate-400 hover:text-white" href={`mailto:${email}`}>{email}</a></li> : null}
+            {address ? <li className="text-slate-400">{address}</li> : null}
+            {!phone && !email && !address ? <li className="text-slate-400">Use the contact page to send an inquiry.</li> : null}
           </ul>
         </div>
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-white">{tr("footer.office")}</h2>
           <p className="mt-4 text-sm leading-relaxed text-slate-400">Looking to buy, sell, or rent? Talk to our team for trusted local guidance.</p>
-          <a href={whatsappLink(settings.whatsappNumber, "Hello, I would like to know more.")} target="_blank" rel="noopener" className="mt-5 inline-flex text-sm font-medium text-teal-300 hover:text-teal-200">{tr("common.whatsapp")} &rarr;</a>
+          {whatsapp ? (
+            <a href={whatsapp} target="_blank" rel="noopener" className="mt-5 inline-flex text-sm font-medium text-teal-300 hover:text-teal-200">{tr("common.whatsapp")} &rarr;</a>
+          ) : (
+            <Link href="/contact" className="mt-5 inline-flex text-sm font-medium text-teal-300 hover:text-teal-200">{tr("nav.contact")} &rarr;</Link>
+          )}
         </div>
       </div>
       <div className="border-t border-white/10">

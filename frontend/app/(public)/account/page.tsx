@@ -7,6 +7,8 @@ import { PropertyCard } from "@/components/site/PropertyCard";
 import { RecentlyViewed } from "@/components/site/RecentlyViewed";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { InquiryThreads } from "@/components/account/InquiryThreads";
+import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
+import { AccountTabs } from "@/components/account/AccountTabs";
 import { inquiryDeleteAfter, loadProperties, loadSettings, loadUserInquiries } from "@backend/server/data";
 import { getFavorites } from "@backend/server/favorites";
 import { getLang } from "@backend/server/language";
@@ -24,7 +26,7 @@ function formatDate(value: string, lang: "en" | "bn") {
   }
 }
 
-export default function AccountPage() {
+export default function AccountPage({ searchParams }: { searchParams?: { tab?: string } }) {
   const user = getCurrentUser();
   if (!user) redirect("/signin?next=%2Faccount");
 
@@ -52,6 +54,106 @@ export default function AccountPage() {
       deleteAfter: inquiryDeleteAfter(inquiry),
     };
   });
+  const initialTab = searchParams?.tab === "settings" ? "settings" : "dealing";
+
+  const dealingContent = (
+    <div className="space-y-10">
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">{tr("favorites.count")}</p>
+            <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("account.saved")} <span className="text-brand">({saved.length})</span></h2>
+          </div>
+          <Link href="/properties" className="text-sm font-medium text-brand hover:text-brand-dark">{tr("common.browseProperties")} &rarr;</Link>
+        </div>
+        {saved.length ? (
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {saved.map((p) => (
+              <PropertyCard key={p.id} property={p} favorite signedIn lang={lang} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <p className="text-sm text-slate-600">{tr("account.savedEmpty")}</p>
+            <Link href="/properties" className="btn-outline mt-5 inline-flex">{tr("common.browseProperties")}</Link>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">{tr("recent.eyebrow")}</p>
+            <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("recent.title")}</h2>
+          </div>
+        </div>
+        <div className="mt-6">
+          <RecentlyViewed properties={properties} lang={lang} />
+        </div>
+      </section>
+
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">{tr("recent.eyebrow")}</p>
+            <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("account.yourInquiries")}</h2>
+          </div>
+          <Link href="/contact" className="text-sm font-medium text-brand hover:text-brand-dark">{tr("common.sendInquiry")} &rarr;</Link>
+        </div>
+        <div className="mt-6">
+          <InquiryThreads threads={threads} />
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-teal-200 bg-teal-50/70 p-5 sm:p-6">
+        <h2 className="text-lg font-semibold text-slate-900">{tr("account.needHelp")}</h2>
+        <p className="mt-1 text-sm text-slate-600">Talk to our team about a property, price, or site visit.</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {String(settings.phone || "").trim() ? <a href={`tel:${String(settings.phone).trim()}`} className="btn-outline">{tr("common.call")} {String(settings.phone).trim()}</a> : null}
+          <Link href="/contact" className="btn-primary">{tr("nav.contact")}</Link>
+        </div>
+      </section>
+    </div>
+  );
+
+  const settingsContent = (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="text-lg font-semibold text-slate-900">{tr("account.accountDetails")}</h2>
+        <dl className="mt-4 space-y-3 text-sm">
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Name</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{user.name}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Email</dt>
+            <dd className="mt-0.5 break-all font-medium text-slate-900">{user.email}</dd>
+          </div>
+          {user.phone ? (
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Phone</dt>
+              <dd className="mt-0.5 font-medium text-slate-900">{user.phone}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{tr("account.memberSince")}</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{formatDate(user.createdAt, lang)}</dd>
+          </div>
+        </dl>
+        <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-500">
+          {tr("account.verifiedNote")}
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="text-lg font-semibold text-slate-900">{tr("account.passwordTitle")}</h2>
+        <p className="mt-1 text-xs text-slate-500">{tr("account.passwordHint")}</p>
+        <div className="mt-4">
+          <ChangePasswordForm />
+        </div>
+      </section>
+    </div>
+  );
 
   return (
     <>
@@ -93,95 +195,17 @@ export default function AccountPage() {
           </div>
         </section>
 
-        <section className="section-y">
-          <div className="container-page">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="eyebrow">{tr("favorites.count")}</p>
-                <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("account.saved")} <span className="text-brand">({saved.length})</span></h2>
-              </div>
-              <Link href="/properties" className="text-sm font-medium text-brand hover:text-brand-dark">{tr("common.browseProperties")} &rarr;</Link>
-            </div>
-            {saved.length ? (
-              <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {saved.map((p) => (
-                  <PropertyCard key={p.id} property={p} favorite signedIn lang={lang} />
-                ))}
-              </div>
-            ) : (
-              <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <p className="text-sm text-slate-600">{tr("account.savedEmpty")}</p>
-                <Link href="/properties" className="btn-outline mt-5 inline-flex">{tr("common.browseProperties")}</Link>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="border-t border-slate-200 bg-white">
-          <div className="container-page py-12">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="eyebrow">{tr("recent.eyebrow")}</p>
-                <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("recent.title")}</h2>
-              </div>
-            </div>
-            <div className="mt-6">
-              <RecentlyViewed properties={properties} lang={lang} />
-            </div>
-          </div>
-        </section>
-
-        <section className="section-y pt-0">
-          <div className="container-page grid gap-8 lg:grid-cols-[1.6fr_.9fr]">
-            <div>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className="eyebrow">{tr("recent.eyebrow")}</p>
-                  <h2 className="section-title mt-2 !text-2xl md:!text-3xl">{tr("account.yourInquiries")}</h2>
-                </div>
-                <Link href="/contact" className="text-sm font-medium text-brand hover:text-brand-dark">{tr("common.sendInquiry")} &rarr;</Link>
-              </div>
-
-              <div className="mt-6">
-                <InquiryThreads threads={threads} />
-              </div>
-            </div>
-
-            <aside className="space-y-5">
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900">{tr("account.profile")}</h2>
-                <dl className="mt-4 space-y-3 text-sm">
-                  <div>
-                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Name</dt>
-                    <dd className="mt-0.5 font-medium text-slate-900">{user.name}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Email</dt>
-                    <dd className="mt-0.5 break-all font-medium text-slate-900">{user.email}</dd>
-                  </div>
-                  {user.phone ? (
-                    <div>
-                      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Phone</dt>
-                      <dd className="mt-0.5 font-medium text-slate-900">{user.phone}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-                <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-500">
-                  Your email was verified when you signed up. Contact us if you need to update your details.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900">{tr("account.needHelp")}</h2>
-                <p className="mt-2 text-sm text-slate-600">Talk to our team about a property, price, or site visit.</p>
-                <div className="mt-4 grid gap-3">
-                  <a href={`tel:${settings.phone}`} className="btn-outline">{tr("common.call")} {settings.phone}</a>
-                  <Link href="/contact" className="btn-primary">{tr("nav.contact")}</Link>
-                </div>
-              </div>
-            </aside>
-          </div>
-        </section>
+        <AccountTabs
+          initialTab={initialTab}
+          labels={{
+            dealing: tr("account.tabDealing"),
+            settings: tr("account.tabSettings"),
+            dealingHint: tr("account.dealingHint"),
+            settingsHint: tr("account.settingsHint"),
+          }}
+          dealing={dealingContent}
+          settings={settingsContent}
+        />
       </main>
       <CompareBar properties={properties} lang={lang} />
       <SiteFooter settings={settings} lang={lang} />

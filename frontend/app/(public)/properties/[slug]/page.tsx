@@ -56,6 +56,8 @@ export default function PropertyDetailPage({ params }: { params: { slug: string 
   const user = getCurrentUser();
   const lang = getLang();
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
+  const phone = String(settings.phone || "").trim();
+  const whatsapp = whatsappLink(settings.whatsappNumber, "Hi, I am interested in a property.");
   const favorites = new Set(user ? getFavorites(user.id) : []);
   const all = visibleProperties();
   const property = all.find((p) => p.slug === params.slug);
@@ -188,8 +190,9 @@ export default function PropertyDetailPage({ params }: { params: { slug: string 
                   )}
 
                   <div className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2">
-                    <a href={`tel:${settings.phone}`} className="btn-outline">{tr("common.call")}</a>
-                    <a href={whatsappLink(settings.whatsappNumber, `Hi, I am interested in: ${property.title}`)} target="_blank" rel="noopener" className="btn-primary">{tr("common.whatsapp")}</a>
+                    {phone ? <a href={`tel:${phone}`} className="btn-outline">{tr("common.call")}</a> : null}
+                    {whatsapp ? <a href={whatsapp} target="_blank" rel="noopener" className="btn-primary">{tr("common.whatsapp")}</a> : null}
+                    {!phone && !whatsapp ? <Link href="/contact" className="btn-primary sm:col-span-2">{tr("common.sendInquiry")}</Link> : null}
                   </div>
                 </div>
               </aside>

@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { rateLimit } from "@backend/server/rateLimit";
 import { startSignup } from "@backend/server/users";
 import { audit } from "@backend/server/audit";
+import { clientRateKey } from "@backend/server/request";
 
 export async function handleSignupPost(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const rl = rateLimit(`auth-signup:${ip}`, { windowMs: 60 * 60 * 1000, max: 10 });
+  const rateKey = clientRateKey(req);
+  const rl = rateLimit(`auth-signup:${rateKey}`, { windowMs: 60 * 60 * 1000, max: 10 });
   if (!rl.ok) {
     return NextResponse.json(
       { ok: false, errors: { form: "Too many signup attempts. Please try again later." } },
@@ -25,6 +26,6 @@ export async function handleSignupPost(req: Request) {
     return NextResponse.json({ ok: false, errors: (result as any).errors }, { status: 422 });
   }
 
-  audit("user.signup.code_sent", { ip });
+  audit("user.signup.code_sent", {});
   return NextResponse.json({ ok: true, step: "verify", devCode: result.devCode });
 }

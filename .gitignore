@@ -13,6 +13,7 @@ frontend/.env.*
 # Generated build output
 .next/
 frontend/.next/
+frontend/.next-check/
 out/
 frontend/public/css/styles.css
 *.tsbuildinfo
@@ -24,10 +25,13 @@ backend/data/audit.log
 # Runtime user data (never commit account or inquiry details)
 backend/data/users.json
 backend/data/pending-signups.json
+backend/data/password-resets.json
 backend/data/inquiries.json
 backend/data/favorites.json
 backend/data/views.json
 backend/data/notifications.json
+backend/data/presence.json
+backend/data/user-logs.json
 
 # Logs and OS/editor files
 *.log

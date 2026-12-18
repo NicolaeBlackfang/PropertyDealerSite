@@ -53,19 +53,45 @@ npm run dev
 
 - Site: http://localhost:3000
 - Admin: http://localhost:3000/admin/login
-- Local admin credentials come from `frontend/.env` (`admin@example.com` / `admin123` by default).
+- Local admin credentials come from `frontend/.env` (see `frontend/.env.example`). Change the default email/password before exposing the site.
+- Public contact details are intentionally blank in the shipped data. Add **business** phone/email/WhatsApp/address later in **Admin → Site settings**; personal details are not included in the repository.
 
 ## Accounts and inquiries
 
 Visitors can create an account from `/signup`:
 
 1. Name, email, phone (optional), and password.
-2. A 6-digit verification code is issued. In local development the code is shown in the UI and printed to the server console because no SMTP server is configured.
+2. A 6-digit verification code is issued. In local development the code is shown in the UI because no SMTP server is configured; it is never printed to the server console or written to audit logs.
 3. The account is created and signed in after the code is verified.
 
 Sign-in (`/signin`) uses email and password without a verification code. Two-step verification applies to signup only.
 
+If a password is forgotten, `/forgot-password` issues a 6-digit reset code and `/reset-password` sets a new password. Codes expire after 10 minutes, allow five attempts, and have a 30-second resend cooldown. The confirmation is the same whether or not the email exists. Signed-in users can also change their password from `/account`. Either flow records `passwordChangedAt`, so older sessions stop working immediately.
+
 An account is required to send an inquiry. The `/api/contact` endpoint enforces this on the server, and signed-in users can see their inquiry history at `/account`. Prefilled name, email, and phone make the form faster while keeping ownership tied to the account.
+
+### User control board and activity logs
+
+**Admin → Users** lists every account with a green dot for recently active users and a gray dot for offline users. A user counts as online when a heartbeat arrived in the last 2 minutes; the browser sends one every 30 seconds while signed in and reports offline on sign-out. The **View logs** button opens an admin-only page showing that account’s email and its activity history. Customers do **not** get a log viewer: `/account/<their-id>` remains owner-only but contains only their inquiries, favourites, and settings.
+
+Activity logs are read-only, admin-only, kept for 15 days in `backend/data/user-logs.json`, and are separate from the 30-day global admin audit log. The activity log only receives events prefixed with `user.` that carry a user ID; secret-like fields are redacted before copying. **No IP address is stored in activity logs, audit logs, inquiries, or presence, and no IP address is rendered anywhere in the UI.** Presence stores only `lastSeenAt`.
+
+### Abuse rate limiting (no stored IP)
+
+Rate limiting needs a stable client key, so the request address is resolved only in memory and immediately converted to a one-way HMAC key. That key is used for throttling and is never written to a file, log, or UI. Configure `IP_TRUST_MODE` in `frontend/.env` to match the deployment:
+
+- `none` (default): use the direct socket address from Next.js. Correct for local development; no public IP exists on localhost.
+- `cloudflare`: read `CF-Connecting-IP`; only use when every request really passes through Cloudflare and the origin is firewalled to Cloudflare IPs.
+- `x-real-ip`: read `X-Real-IP`; only when your own reverse proxy overwrites that header.
+- `xff`: read `X-Forwarded-For` and skip `TRUST_PROXY_HOPS` trusted hops to pick the public client IP.
+
+Raw `X-Forwarded-For` is client-controlled and is **not** trusted by default.
+
+### More than one backend/database
+
+This repository is a local single-node demo. It writes JSON files under `backend/data/`, uploads under `frontend/public/uploads/`, and keeps audit/presence logs in process-local files. With multiple servers, each server will have a different copy unless you move **all** of that state to a shared database/object store and use the same `SESSION_SECRET` on every instance. There is no built-in "which server has my data" locator because no data is partitioned today.
+
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** for the VPS/own-server setup and the full multi-server migration checklist (shared database, object storage, Redis rate limits, proxy trust, and rolling deploys). **Admin → Deployment** shows a safe, admin-only status summary with no secrets.
 
 ### Conversations
 
@@ -100,13 +126,17 @@ The public properties page shows **9 listings per page** with previous/next cont
 
 ### Admin analytics and notifications
 
-The admin dashboard includes listing/inquiry counts, a lead pipeline, popular listings by inquiries and views, saved/view totals, and cards showing recent notification and audit activity. **Admin → Notifications** shows the local outbox, and **Admin → Audit viewer** supports search and event filtering over `backend/data/audit.log`.
+The admin dashboard includes listing/inquiry counts, a lead pipeline, popular listings by inquiries and views, saved/view totals, and cards showing recent notification and audit activity. **Admin → Notifications** shows the local outbox and supports deleting individual records or clearing the whole outbox. **Admin → Audit viewer** supports search, event filtering, and pagination at 25 events per page over `backend/data/audit.log`. Audit writes redact secret-like fields (passwords, codes, tokens, cookies, signatures, CSRF values), and the log is pruned to 30 days or the most recent 2,000 entries; the viewer is admin-only via middleware and route checks.
 
 New inquiries, admin replies, and customer replies queue email and WhatsApp records. Without a provider these remain in `backend/data/notifications.json`; set `NOTIFICATION_WEBHOOK_URL` to POST each queued record to an external webhook and record its delivery status.
 
+The global logo is a fixed asset (`frontend/app/icon.svg`), not a URL setting. Replace that file to change the site logo. `/services` shows configured service cards; when none are configured it shows a friendly empty state with contact/WhatsApp actions instead of a blank page.
+
+For maps, admins can paste either a normal Google Maps share link (`google.com/maps/place/…`) or the full iframe embed code into the listing form or site settings. Both are converted to a `?output=embed` URL at load/save time because ordinary Maps pages send `X-Frame-Options: SAMEORIGIN` and cannot be shown inside an iframe.
+
 ### Production email
 
-`backend/server/users.ts` logs verification codes locally. Before production, connect an email provider (SMTP, Resend, SES, etc.) inside the signup code path and remove the development code response. The development response is only exposed when `NODE_ENV !== "production"`.
+Local development returns signup and reset codes in the UI only. Before production, connect an email provider (SMTP, Resend, SES, etc.) inside the signup and password-reset code paths; the development response is omitted when `NODE_ENV = "production"`. Codes are HMAC-hashed at rest, never logged, and are held in ignored runtime files under `backend/data/`.
 
 ## Data files
 
@@ -116,8 +146,9 @@ New inquiries, admin replies, and customer replies queue email and WhatsApp reco
 | `backend/data/settings.json` | Site settings |
 | `backend/data/inquiries.json` | Inquiries (includes message threads; tied to user IDs) |
 | `backend/data/users.json` | Customer accounts (scrypt password hashes) |
-| `backend/data/pending-signups.json` | Temporary unverified signup records |
-| `backend/data/audit.log` | Local auth/admin/audit events (ignored by git) |
+| `backend/data/pending-signups.json` | Temporary unverified signup records (ignored by git) |
+| `backend/data/password-resets.json` | Temporary hashed password-reset requests (ignored by git) |
+| `backend/data/audit.log` | Local auth/admin/audit events with redacted fields (ignored by git) |
 | `backend/data/favorites.json` | Per-user saved property slugs (ignored by git) |
 | `backend/data/views.json` | Property view counters (ignored by git) |
 | `backend/data/notifications.json` | Local notification outbox (ignored by git) |
@@ -130,7 +161,8 @@ Copy `frontend/.env.example` to `frontend/.env` and set values. Important keys:
 
 - `SESSION_SECRET` (long random value)
 - `ADMIN_EMAIL` + `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`)
-- `SITE_URL`, `WHATSAPP_NUMBER`, `PHONE_NUMBER`
+- `SITE_URL`; optional public contact values (`WHATSAPP_NUMBER`, `PHONE_NUMBER`, `CONTACT_EMAIL`) stay blank by default
+- `DEPLOYMENT_ID`, `DATA_REGION` (optional descriptive labels, never secrets or user locations)
 - `NOTIFICATION_WEBHOOK_URL` (optional external delivery for the notification outbox)
 - SMTP/DB/Cloudinary placeholders are present for future wiring
 
@@ -155,4 +187,5 @@ npm run build
 npm run start
 npm run format
 npm run format:check
+npm run check:privacy   # after build: scans browser bundles for leaked personal/secret values
 ```

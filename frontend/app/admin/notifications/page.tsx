@@ -1,6 +1,7 @@
 import { requireAdmin } from "@backend/server/auth";
 import { listNotifications } from "@backend/server/notifications";
 import { NOTIFICATION_WEBHOOK_URL } from "@backend/server/config";
+import { ClearNotificationsButton, DeleteNotificationButton } from "@/components/admin/NotificationControls";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ const statusStyles: Record<string, string> = {
   failed: "bg-rose-50 text-rose-700 ring-rose-200",
 };
 
-export default function NotificationsPage() {
+export default function NotificationsPage({ searchParams }: { searchParams: { deleted?: string; cleared?: string; error?: string } }) {
   requireAdmin();
   const notifications = listNotifications(200);
 
@@ -47,10 +48,25 @@ export default function NotificationsPage() {
         </p>
       </div>
 
+      {searchParams.deleted ? (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Notification deleted.</p>
+      ) : null}
+      {searchParams.cleared !== undefined ? (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          Cleared {Number(searchParams.cleared) || 0} notification records.
+        </p>
+      ) : null}
+      {searchParams.error ? (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{searchParams.error}</p>
+      ) : null}
+
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="font-semibold text-slate-900">{notifications.length} messages</h2>
-          <p className="text-xs text-slate-500">Newest first · last 200 records</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="font-semibold text-slate-900">{notifications.length} messages</h2>
+            <p className="text-xs text-slate-500">Newest first · last 200 records</p>
+          </div>
+          {notifications.length ? <ClearNotificationsButton /> : null}
         </div>
         {notifications.length ? (
           <ul className="divide-y divide-slate-100">
@@ -62,6 +78,7 @@ export default function NotificationsPage() {
                     {item.status}
                   </span>
                   <span className="text-xs text-slate-400">· {item.channel} · {formatDate(item.createdAt)}</span>
+                  <span className="ml-auto"><DeleteNotificationButton id={item.id} /></span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">To: {item.to || "team"}{item.error ? ` · Error: ${item.error}` : ""}</p>
                 <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-sans text-xs text-slate-600">{item.body}</pre>
