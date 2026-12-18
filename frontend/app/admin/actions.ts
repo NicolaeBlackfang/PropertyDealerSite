@@ -10,4 +10,5 @@ export {
   deleteNotificationAction,
   clearNotificationsAction,
   saveSettingsAction,
+  updateDeleteRequestAction,
 } from "@backend/actions/admin";

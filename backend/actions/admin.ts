@@ -2,7 +2,15 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { adminConfigured, makeSession, readSession, sessionCookieOptions, verifyPassword } from "@backend/server/auth";
+import {
+  adminConfigured,
+  assertAdminOrigin,
+  finishAdminLogin,
+  requireAdminCsrf,
+  requireAdminWithCsrf,
+  sessionCookieOptions,
+  verifyPassword,
+} from "@backend/server/auth";
 import { ADMIN_EMAIL, ADMIN_PATH } from "@backend/server/config";
 import { audit } from "@backend/server/audit";
 import { rateLimit } from "@backend/server/rateLimit";
@@ -12,17 +20,12 @@ import { safeText } from "@shared/text";
 import { toGoogleMapsEmbedUrl } from "@shared/maps";
 import { detectImageType, detectVideoType } from "@backend/server/uploads";
 import { clearNotifications, deleteNotification, notifyAdminReply } from "@backend/server/notifications";
+import { updateDeleteRequestStatus } from "@backend/server/privacy";
 import { UPLOADS_DIR } from "@backend/server/config";
 import { clientRateKey } from "@backend/server/request";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
-
-function requireCsrf(formData: FormData) {
-  // Simplified: session cookie is httpOnly+sameSite+lax and actions are same-origin POSTs.
-  // For a production hardening pass, add a signed CSRF token field.
-  return true;
-}
 
 const MAX_IMAGES_PER_LISTING = 30;
 const MAX_VIDEOS_PER_LISTING = 6;
@@ -47,10 +50,10 @@ function removeUploadFile(name: string) {
 }
 
 export async function loginAction(formData: FormData) {
-  requireCsrf(formData);
+  await assertAdminOrigin();
   const email = safeText(formData.get("email"), 200).toLowerCase();
   const password = String(formData.get("password") || "");
-  const rateKey = clientRateKey({ headers: headers() });
+  const rateKey = clientRateKey({ headers: await headers() });
   const rl = rateLimit(`admin-login:${rateKey}:${email || "unknown"}`, { windowMs: 10 * 60 * 1000, max: 10 });
   const keyRl = rateLimit(`admin-login-key:${rateKey}`, { windowMs: 10 * 60 * 1000, max: 30 });
   if (!rl.ok || !keyRl.ok) redirect(`${ADMIN_PATH}/login?error=${encodeURIComponent("Too many attempts. Try again later.")}`);
@@ -58,18 +61,20 @@ export async function loginAction(formData: FormData) {
     audit("admin.login.failure", { email });
     redirect(`${ADMIN_PATH}/login?error=${encodeURIComponent("Invalid email or password.")}`);
   }
+  audit("admin.password.verified", { email });
+  await finishAdminLogin(email);
   audit("admin.login.success", { email });
-  cookies().set("adm", makeSession(email), sessionCookieOptions());
   redirect(`${ADMIN_PATH}/dashboard`);
 }
 
-export async function logoutAction() {
-  cookies().set("adm", "", { ...sessionCookieOptions(), maxAge: 0 });
+export async function logoutAction(formData: FormData) {
+  await requireAdminCsrf(formData);
+  (await cookies()).set("adm", "", { ...sessionCookieOptions(), maxAge: 0 });
   redirect(`${ADMIN_PATH}/login`);
 }
 
 export async function saveListingAction(formData: FormData) {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  await requireAdminCsrf(formData);
   const idRaw = safeText(formData.get("id"), 40);
   const properties = loadProperties();
   const existing = idRaw ? properties.find((p) => String(p.id) === idRaw) || null : null;
@@ -215,7 +220,7 @@ export async function saveListingAction(formData: FormData) {
 }
 
 export async function deleteListingAction(formData: FormData) {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  await requireAdminCsrf(formData);
   const id = Number(formData.get("id"));
   const properties = loadProperties();
   const idx = properties.findIndex((p) => p.id === id);
@@ -238,7 +243,7 @@ export async function deleteListingAction(formData: FormData) {
 }
 
 export async function updateInquiryStatusAction(formData: FormData) {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  await requireAdminCsrf(formData);
   const id = safeText(formData.get("id"), 80);
   const status = safeText(formData.get("status"), 20);
   const allowed = ["new", "contacted", "closed"];
@@ -254,7 +259,7 @@ export async function updateInquiryStatusAction(formData: FormData) {
 }
 
 export async function deleteInquiryAction(formData: FormData) {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  await requireAdminCsrf(formData);
   const id = safeText(formData.get("id"), 80);
   if (!id) redirect(`${ADMIN_PATH}/inquiries?error=${encodeURIComponent("Inquiry not found.")}`);
 
@@ -287,7 +292,7 @@ export async function deleteInquiryAction(formData: FormData) {
 }
 
 export async function replyToInquiryAction(formData: FormData) {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  await requireAdminCsrf(formData);
   const id = safeText(formData.get("id"), 80);
   const body = String(formData.get("body") || "");
   if (!id) redirect(`${ADMIN_PATH}/inquiries?error=${encodeURIComponent("Inquiry not found.")}`);
@@ -309,13 +314,17 @@ export async function replyToInquiryAction(formData: FormData) {
   redirect(`${ADMIN_PATH}/inquiries?open=${encodeURIComponent(id)}&replied=1`);
 }
 
-export async function markInquiryReadAction(id: string) {
-  if (!readSession()) return { ok: false };
-  return markInquiryRead(safeText(id, 80), "admin");
+export async function markInquiryReadAction(payload: { id?: string; csrf?: string }) {
+  try {
+    await requireAdminWithCsrf((payload as any)?.csrf);
+  } catch {
+    return { ok: false };
+  }
+  return markInquiryRead(safeText((payload as any)?.id, 80), "admin");
 }
 
 export async function deleteNotificationAction(formData: FormData) {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  await requireAdminCsrf(formData);
   const id = safeText(formData.get("id"), 80);
   if (!id) redirect(`${ADMIN_PATH}/notifications?error=${encodeURIComponent("Notification not found.")}`);
   const removed = await deleteNotification(id);
@@ -323,15 +332,15 @@ export async function deleteNotificationAction(formData: FormData) {
   redirect(`${ADMIN_PATH}/notifications?${removed ? "deleted=1" : `error=${encodeURIComponent("Notification not found.")}`}`);
 }
 
-export async function clearNotificationsAction() {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+export async function clearNotificationsAction(formData: FormData) {
+  await requireAdminCsrf(formData);
   const count = await clearNotifications();
   audit("admin.notification.clear", { count });
   redirect(`${ADMIN_PATH}/notifications?cleared=${count}`);
 }
 
 export async function saveSettingsAction(formData: FormData) {
-  if (!readSession()) redirect(`${ADMIN_PATH}/login`);
+  await requireAdminCsrf(formData);
   const current = loadSettings();
   const body = Object.fromEntries(formData.entries());
   const services: { title: string; description: string }[] = [];
@@ -353,9 +362,20 @@ export async function saveSettingsAction(formData: FormData) {
     logoUrl: current.logoUrl,
     googleMapsEmbedUrl: toGoogleMapsEmbedUrl(safeText((body as any).googleMapsEmbedUrl, 2000)),
     aboutText: safeText((body as any).aboutText, 20000),
+    privacyText: safeText((body as any).privacyText, 30000) || current.privacyText,
+    termsText: safeText((body as any).termsText, 30000) || current.termsText,
     services: services.length ? services : current.services,
   };
   saveSettings(next);
   audit("admin.settings.update", {});
   redirect(`${ADMIN_PATH}/settings?saved=1`);
+}
+
+export async function updateDeleteRequestAction(formData: FormData) {
+  await requireAdminCsrf(formData);
+  const id = safeText(formData.get("id"), 80);
+  const status = String(formData.get("status") || "") === "rejected" ? "rejected" : "completed";
+  const updated = await updateDeleteRequestStatus(id, status);
+  audit("admin.delete_request.update", { id, status, updated });
+  redirect(`${ADMIN_PATH}/privacy?updated=${updated ? "1" : "0"}`);
 }

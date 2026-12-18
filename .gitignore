@@ -32,6 +32,11 @@ backend/data/views.json
 backend/data/notifications.json
 backend/data/presence.json
 backend/data/user-logs.json
+backend/data/delete-requests.json
+
+# Test output
+playwright-report/
+test-results/
 
 # Logs and OS/editor files
 *.log

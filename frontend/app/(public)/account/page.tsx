@@ -8,6 +8,7 @@ import { RecentlyViewed } from "@/components/site/RecentlyViewed";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { InquiryThreads } from "@/components/account/InquiryThreads";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
+import { PrivacyControls } from "@/components/account/PrivacyControls";
 import { AccountTabs } from "@/components/account/AccountTabs";
 import { inquiryDeleteAfter, loadProperties, loadSettings, loadUserInquiries } from "@backend/server/data";
 import { getFavorites } from "@backend/server/favorites";
@@ -26,12 +27,13 @@ function formatDate(value: string, lang: "en" | "bn") {
   }
 }
 
-export default function AccountPage({ searchParams }: { searchParams?: { tab?: string } }) {
-  const user = getCurrentUser();
+export default async function AccountPage(props: { searchParams?: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
+  const user = await getCurrentUser();
   if (!user) redirect("/signin?next=%2Faccount");
 
   const settings = loadSettings();
-  const lang = getLang();
+  const lang = await getLang();
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
   const inquiries = loadUserInquiries(user.id, user.email);
   const properties = loadProperties().filter((p) => p.status !== "hidden");
@@ -152,6 +154,8 @@ export default function AccountPage({ searchParams }: { searchParams?: { tab?: s
           <ChangePasswordForm />
         </div>
       </section>
+
+      <PrivacyControls />
     </div>
   );
 

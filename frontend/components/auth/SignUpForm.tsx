@@ -33,6 +33,7 @@ export function SignUpForm({ next = "/account" }: { next?: string }) {
     if ((data.password || "").length < 8) nextErrors.password = "Use at least 8 characters.";
     else if (!/[A-Za-z]/.test(data.password) || !/\d/.test(data.password)) nextErrors.password = "Include at least one letter and one number.";
     if (data.password !== data.confirmPassword) nextErrors.confirmPassword = "Passwords do not match.";
+    if (data.consent !== "on") nextErrors.consent = "Please accept the privacy policy and terms.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       setStatus({ type: "error", text: "Please fix the highlighted fields." });
@@ -225,6 +226,13 @@ export function SignUpForm({ next = "/account" }: { next?: string }) {
           {errors.confirmPassword ? <p className="error-text">{errors.confirmPassword}</p> : null}
         </div>
       </div>
+      <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-xs leading-relaxed text-slate-600">
+        <input name="consent" type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand" />
+        <span>
+          I agree to the <Link href="/privacy" target="_blank" className="font-medium text-brand hover:underline">privacy policy</Link> and <Link href="/terms" target="_blank" className="font-medium text-brand hover:underline">terms of use</Link>.
+        </span>
+      </label>
+      {errors.consent ? <p className="error-text">{errors.consent}</p> : null}
       <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
         We will email a 6-digit code to verify this address. Adding your phone is optional and helps us reach you faster.
       </p>

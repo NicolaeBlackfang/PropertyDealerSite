@@ -25,7 +25,8 @@ function visibleProperties() {
   return loadProperties().filter((p) => p.status !== "hidden").map(propertyForView);
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const settings = loadSettings();
   const property = visibleProperties().find((p) => p.slug === params.slug);
   if (!property) return { title: "Property not found" };
@@ -51,10 +52,11 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default function PropertyDetailPage({ params }: { params: { slug: string } }) {
+export default async function PropertyDetailPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const settings = loadSettings();
-  const user = getCurrentUser();
-  const lang = getLang();
+  const user = await getCurrentUser();
+  const lang = await getLang();
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
   const phone = String(settings.phone || "").trim();
   const whatsapp = whatsappLink(settings.whatsappNumber, "Hi, I am interested in a property.");

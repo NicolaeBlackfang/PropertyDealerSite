@@ -11,7 +11,7 @@ const forbidden = () => NextResponse.json({ ok: false, error: "You cannot access
 const notFound = () => NextResponse.json({ ok: false, error: "Conversation not found." }, { status: 404 });
 
 export async function handleInquiryPost(req: Request, { params }: { params: { id: string } }) {
-  const user = getCurrentUser();
+  const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ ok: false, error: "Please sign in to continue." }, { status: 401 });
   }

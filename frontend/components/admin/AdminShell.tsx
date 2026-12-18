@@ -78,7 +78,7 @@ function NavIcon({ name }: { name: string }) {
   );
 }
 
-function SidebarContent({ email, unreadCount, pathname }: { email: string; unreadCount: number; pathname: string }) {
+function SidebarContent({ email, csrf, unreadCount, pathname }: { email: string; csrf: string; unreadCount: number; pathname: string }) {
   const initial = email.trim().charAt(0).toUpperCase() || "A";
   const isActive = (href: string) => (href === "/admin/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/"));
   return (
@@ -134,6 +134,7 @@ function SidebarContent({ email, unreadCount, pathname }: { email: string; unrea
           </span>
         </div>
         <form action={logoutAction} className="mt-2">
+          <input type="hidden" name="csrf" value={csrf} />
           <button type="submit" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-red-500/10 hover:text-red-300">
             <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M15 12H3m0 0 4-4m-4 4 4 4m6-10h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5" />
@@ -146,7 +147,7 @@ function SidebarContent({ email, unreadCount, pathname }: { email: string; unrea
   );
 }
 
-export function AdminShell({ email, unreadCount, children }: { email: string; unreadCount: number; children: React.ReactNode }) {
+export function AdminShell({ email, csrf, unreadCount, children }: { email: string; csrf: string; unreadCount: number; children: React.ReactNode }) {
   const pathname = usePathname() || "/admin/dashboard";
   const [open, setOpen] = useState(false);
 
@@ -165,7 +166,7 @@ export function AdminShell({ email, unreadCount, children }: { email: string; un
   return (
     <div className="min-h-screen bg-slate-100">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <SidebarContent email={email} unreadCount={unreadCount} pathname={pathname} />
+        <SidebarContent email={email} csrf={csrf} unreadCount={unreadCount} pathname={pathname} />
       </aside>
 
       <div className="lg:pl-64">
@@ -191,7 +192,7 @@ export function AdminShell({ email, unreadCount, children }: { email: string; un
           <div className="fixed inset-0 z-40 lg:hidden">
             <button type="button" className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setOpen(false)} aria-label="Close admin navigation" />
             <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl">
-              <SidebarContent email={email} unreadCount={unreadCount} pathname={pathname} />
+              <SidebarContent email={email} csrf={csrf} unreadCount={unreadCount} pathname={pathname} />
             </div>
           </div>
         ) : null}

@@ -8,14 +8,15 @@ import { ActivityLogs } from "@/components/admin/ActivityLogs";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminUserLogsPage({
-  params,
-  searchParams,
-}: {
-  params: { id: string };
-  searchParams?: { page?: string };
-}) {
-  requireAdmin();
+export default async function AdminUserLogsPage(
+  props: {
+    params: Promise<{ id: string }>;
+    searchParams?: Promise<{ page?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
+  await requireAdmin();
   const user = getUserById(params.id);
   if (!user) notFound();
   audit("admin.user_logs.view", { userId: user.id, email: user.email });

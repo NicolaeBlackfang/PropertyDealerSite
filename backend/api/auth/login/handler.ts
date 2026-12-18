@@ -29,7 +29,7 @@ export async function handleLoginPost(req: Request) {
     return NextResponse.json({ ok: false, errors: (result as any).errors }, { status: 401 });
   }
 
-  setUserSessionCookie(result.user);
+  await setUserSessionCookie(result.user);
   audit("user.login.success", { email: result.user.email, userId: result.user.id });
   return NextResponse.json({ ok: true, user: publicUser(result.user) });
 }

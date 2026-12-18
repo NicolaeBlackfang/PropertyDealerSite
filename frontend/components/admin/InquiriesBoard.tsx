@@ -65,6 +65,7 @@ export function InquiriesBoard({
   statusUpdated,
   deleted,
   error,
+  csrf,
 }: {
   inquiries: Inquiry[];
   teamName: string;
@@ -73,6 +74,7 @@ export function InquiriesBoard({
   statusUpdated?: string;
   deleted?: string;
   error?: string;
+  csrf: string;
 }) {
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
@@ -89,7 +91,7 @@ export function InquiriesBoard({
   useEffect(() => {
     if (!open) return;
     setReadIds((prev) => (prev.has(open) ? prev : new Set(prev).add(open)));
-    void markInquiryReadAction(open);
+    void markInquiryReadAction({ id: open, csrf });
   }, [open]);
 
   const counts = useMemo(
@@ -290,6 +292,7 @@ export function InquiriesBoard({
                       ))}
                     </div>
                     <form action={replyToInquiryAction} className="mt-2.5">
+                      <input type="hidden" name="csrf" value={csrf} />
                       <input type="hidden" name="id" value={i.id} />
                       <textarea
                         name="body"
@@ -315,6 +318,7 @@ export function InquiriesBoard({
                       .filter((s) => s !== status)
                       .map((s) => (
                         <form key={s} action={updateInquiryStatusAction}>
+                          <input type="hidden" name="csrf" value={csrf} />
                           <input type="hidden" name="id" value={i.id} />
                           <input type="hidden" name="status" value={s} />
                           <button
@@ -342,6 +346,7 @@ export function InquiriesBoard({
                         }}
                       >
                         <input type="hidden" name="id" value={i.id} />
+                        <input type="hidden" name="csrf" value={csrf} />
                         <button
                           type="submit"
                           className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"

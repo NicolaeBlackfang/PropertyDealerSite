@@ -5,14 +5,14 @@ import { loadProperties } from "@backend/server/data";
 import { safeText } from "@shared/text";
 
 export async function handleFavoritesGet() {
-  const user = getCurrentUser();
+  const user = await getCurrentUser();
   if (!user) return NextResponse.json({ ok: false, error: "Please sign in." }, { status: 401 });
   const slugs = getFavorites(user.id);
   return NextResponse.json({ ok: true, slugs, count: slugs.length });
 }
 
 export async function handleFavoritesPost(req: Request) {
-  const user = getCurrentUser();
+  const user = await getCurrentUser();
   if (!user) return NextResponse.json({ ok: false, error: "Please sign in or create an account to save properties." }, { status: 401 });
 
   let body: any;

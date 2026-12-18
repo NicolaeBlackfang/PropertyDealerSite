@@ -36,10 +36,13 @@ function paginationItems(current: number, total: number): PageItem[] {
   return items;
 }
 
-export default function PropertiesPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+export default async function PropertiesPage(
+  props: { searchParams: Promise<Record<string, string | string[] | undefined>> }
+) {
+  const searchParams = await props.searchParams;
   const settings = loadSettings();
-  const user = getCurrentUser();
-  const lang = getLang();
+  const user = await getCurrentUser();
+  const lang = await getLang();
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
   const favorites = new Set(user ? getFavorites(user.id) : []);
   const param = (key: string) => {

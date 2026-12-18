@@ -8,10 +8,10 @@ import { whatsappLink } from "@shared/format";
 
 export const metadata = { title: "Contact" };
 
-export default function ContactPage() {
+export default async function ContactPage() {
   const settings = loadSettings();
-  const user = getCurrentUser();
-  const lang = getLang();
+  const user = await getCurrentUser();
+  const lang = await getLang();
   const phone = String(settings.phone || "").trim();
   const email = String(settings.email || "").trim();
   const address = String(settings.address || "").trim();

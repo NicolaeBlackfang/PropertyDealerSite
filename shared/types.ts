@@ -52,6 +52,7 @@ export type Inquiry = {
   lastMessageAt?: string;
   /** Set when the admin deletes the inquiry. The customer can still read it for a retention window. */
   adminDeletedAt?: string | null;
+  consentAt?: string;
   meta?: { userAgent?: string | null; userId?: string | null };
 };
 
@@ -64,6 +65,8 @@ export type User = {
   createdAt: string;
   verifiedAt: string;
   lastLoginAt?: string;
+  /** Set when the account owner accepted the privacy policy at signup. */
+  privacyConsentAt?: string;
   /** Set when a password is reset or changed so older sessions stop working. */
   passwordChangedAt?: string;
 };
@@ -80,6 +83,7 @@ export type PendingSignup = {
   attempts: number;
   createdAt: string;
   lastSentAt: number;
+  privacyConsentAt?: string;
 };
 
 export type PendingPasswordReset = {
@@ -113,6 +117,15 @@ export type UserActivityEntry = {
   event: string;
   details: Record<string, unknown>;
 };
+export type DeleteRequest = {
+  id: string;
+  userId: string;
+  email: string;
+  createdAt: string;
+  status: "pending" | "completed" | "rejected";
+  note?: string;
+};
+
 export type NotificationChannel = "email" | "whatsapp" | "webhook";
 export type Notification = {
   id: string;
@@ -139,5 +152,7 @@ export type Settings = {
   logoUrl: string;
   googleMapsEmbedUrl: string;
   aboutText: string;
+  privacyText: string;
+  termsText: string;
   services: { title: string; description: string }[];
 };

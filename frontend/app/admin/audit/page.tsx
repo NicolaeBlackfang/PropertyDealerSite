@@ -19,8 +19,11 @@ function formatDate(value: string) {
   }
 }
 
-export default function AuditPage({ searchParams }: { searchParams: { q?: string; event?: string; page?: string } }) {
-  requireAdmin();
+export default async function AuditPage(
+  props: { searchParams: Promise<{ q?: string; event?: string; page?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  await requireAdmin();
   const q = String(searchParams.q || "").slice(0, 120);
   const event = String(searchParams.event || "").slice(0, 80);
   const requestedPage = Number.parseInt(String(searchParams.page || "1"), 10);

@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NODE_ENV, SESSION_SECRET } from "./config";
-import { safeText } from "../../shared/text";
+import { hasConsent, safeText } from "../../shared/text";
 import { safeEqual, uid } from "./ids";
 import type { PendingPasswordReset, PendingSignup, PublicUser, User, UserSession } from "../../shared/types";
 import { FILES, readJson, updateJson } from "./store";
@@ -119,8 +119,8 @@ export function makeUserSession(user: User): string {
   return `${body}.${sign(body)}`;
 }
 
-export function readUserSession(): UserSession | null {
-  const raw = cookies().get(USER_COOKIE)?.value;
+export async function readUserSession(): Promise<UserSession | null> {
+  const raw = (await cookies()).get(USER_COOKIE)?.value;
   if (!raw) return null;
   const [body, sig] = raw.split(".");
   if (!body || !sig) return null;
@@ -137,8 +137,8 @@ export function readUserSession(): UserSession | null {
   }
 }
 
-export function getCurrentUser(): PublicUser | null {
-  const session = readUserSession();
+export async function getCurrentUser(): Promise<PublicUser | null> {
+  const session = await readUserSession();
   if (!session) return null;
   const user = getUserById(session.sub);
   if (!user || normalizeEmail(user.email) !== normalizeEmail(session.email)) return null;
@@ -156,12 +156,12 @@ export function userCookieOptions() {
   };
 }
 
-export function setUserSessionCookie(user: User) {
-  cookies().set(USER_COOKIE, makeUserSession(user), userCookieOptions());
+export async function setUserSessionCookie(user: User) {
+  (await cookies()).set(USER_COOKIE, makeUserSession(user), userCookieOptions());
 }
 
-export function clearUserSessionCookie() {
-  cookies().set(USER_COOKIE, "", { ...userCookieOptions(), maxAge: 0 });
+export async function clearUserSessionCookie() {
+  (await cookies()).set(USER_COOKIE, "", { ...userCookieOptions(), maxAge: 0 });
 }
 
 function validateNewPassword(password: unknown, confirmPassword?: unknown): Errors {
@@ -181,6 +181,7 @@ function validateSignup(input: {
   phone: unknown;
   password: unknown;
   confirmPassword?: unknown;
+  consent?: unknown;
 }) {
   const errors: Errors = {};
   const name = safeText(input.name, 80);
@@ -192,12 +193,14 @@ function validateSignup(input: {
   if (!EMAIL_RE.test(email)) errors.email = "Enter a valid email address.";
   if (phone && !BD_PHONE_RE.test(phone)) errors.phone = "Enter a valid Bangladeshi mobile number.";
   Object.assign(errors, validateNewPassword(password, input.confirmPassword));
+  const privacyConsentAt = hasConsent(input.consent) ? new Date().toISOString() : "";
+  if (!privacyConsentAt) errors.consent = "Please accept the privacy policy and terms.";
 
-  return { errors, name, email, phone, password };
+  return { errors, name, email, phone, password, privacyConsentAt };
 }
 
 export async function startSignup(body: any): Promise<SignupResult> {
-  const { errors, name, email, phone, password } = validateSignup(body || {});
+  const { errors, name, email, phone, password, privacyConsentAt } = validateSignup(body || {});
   if (Object.keys(errors).length) return { ok: false, errors };
 
   if (findUserByEmail(email)) {
@@ -222,6 +225,7 @@ export async function startSignup(body: any): Promise<SignupResult> {
     attempts: 0,
     createdAt: new Date(now).toISOString(),
     lastSentAt: now,
+    privacyConsentAt,
   };
 
   await updateJson<PendingSignup[]>(FILES.pendingSignups, [], (current) => [
@@ -301,6 +305,7 @@ export async function verifySignupCode(body: any): Promise<{ ok: true; user: Use
     createdAt: now,
     verifiedAt: now,
     lastLoginAt: now,
+    ...(record.privacyConsentAt ? { privacyConsentAt: record.privacyConsentAt } : {}),
   };
 
   if (findUserByEmail(email)) {

@@ -2,12 +2,13 @@ import { requireAdmin } from "@backend/server/auth";
 import { loadAdminInquiries, loadSettings } from "@backend/server/data";
 import { InquiriesBoard } from "@/components/admin/InquiriesBoard";
 
-export default function AdminInquiriesPage({
-  searchParams,
-}: {
-  searchParams: { open?: string; replied?: string; error?: string; updated?: string; deleted?: string };
-}) {
-  requireAdmin();
+export default async function AdminInquiriesPage(
+  props: {
+    searchParams: Promise<{ open?: string; replied?: string; error?: string; updated?: string; deleted?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const admin = await requireAdmin();
   const settings = loadSettings();
   const inquiries = loadAdminInquiries()
     .map((i: any) => ({ status: "new", ...i }))
@@ -33,6 +34,7 @@ export default function AdminInquiriesPage({
         statusUpdated={searchParams.updated}
         deleted={searchParams.deleted}
         error={searchParams.error}
+        csrf={admin.csrf}
       />
     </main>
   );

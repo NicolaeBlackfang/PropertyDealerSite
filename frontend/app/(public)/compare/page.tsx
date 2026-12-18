@@ -11,10 +11,10 @@ import { t } from "@shared/i18n";
 export const metadata = { title: "Compare properties" };
 export const dynamic = "force-dynamic";
 
-export default function ComparePage() {
+export default async function ComparePage() {
   const settings = loadSettings();
-  const user = getCurrentUser();
-  const lang = getLang();
+  const user = await getCurrentUser();
+  const lang = await getLang();
   const properties = loadProperties().filter((p) => p.status !== "hidden").map(propertyForView);
 
   return (

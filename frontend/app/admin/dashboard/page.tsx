@@ -68,8 +68,8 @@ function StatIcon({ name, className }: { name: string; className?: string }) {
   );
 }
 
-export default function DashboardPage() {
-  requireAdmin();
+export default async function DashboardPage() {
+  await requireAdmin();
   const properties = loadProperties().map(propertyForView);
   const settings = loadSettings();
   const inquiries = loadAdminInquiries()

@@ -5,9 +5,9 @@ import { loadSettings } from "@backend/server/data";
 import { getLang } from "@backend/server/language";
 import { t } from "@shared/i18n";
 
-export default function NotFound() {
+export default async function NotFound() {
   const settings = loadSettings();
-  const lang = getLang();
+  const lang = await getLang();
   return (
     <>
       <SiteHeader settings={settings} lang={lang} />

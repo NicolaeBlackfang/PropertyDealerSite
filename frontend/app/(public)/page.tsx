@@ -7,10 +7,10 @@ import { getCurrentUser } from "@backend/server/users";
 import { getLang } from "@backend/server/language";
 import { whatsappLink } from "@shared/format";
 
-export default function HomePage() {
+export default async function HomePage() {
   const settings = loadSettings();
-  const user = getCurrentUser();
-  const lang = getLang();
+  const user = await getCurrentUser();
+  const lang = await getLang();
   const featured = loadProperties().filter((p) => p.featured && p.status !== "hidden").map(propertyForView).slice(0, 6);
   const services = (settings.services || []).slice(0, 3);
   const types = ["apartment", "house", "plot", "commercial"];

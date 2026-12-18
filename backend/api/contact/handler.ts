@@ -13,7 +13,7 @@ export async function handleContactPost(req: Request) {
     return NextResponse.json({ ok: false, errors: { form: "Too many requests. Please try again later." } }, { status: 429, headers: { "Retry-After": "600" } });
   }
 
-  const user = getCurrentUser();
+  const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json(
       { ok: false, errors: { form: "Please sign in or create an account to send an inquiry." } },

@@ -18,10 +18,11 @@ function cleanCode(value: unknown) {
   return typeof value === "string" ? value.replace(/\D/g, "").slice(0, 6) : "";
 }
 
-export default function ResetPasswordPage({ searchParams }: { searchParams: { email?: string; code?: string } }) {
-  if (getCurrentUser()) redirect("/account");
+export default async function ResetPasswordPage(props: { searchParams: Promise<{ email?: string; code?: string }> }) {
+  const searchParams = await props.searchParams;
+  if (await getCurrentUser()) redirect("/account");
   const settings = loadSettings();
-  const lang = getLang();
+  const lang = await getLang();
 
   return (
     <>

@@ -31,7 +31,7 @@ function Card({ title, description, children }: { title: string; description?: s
   );
 }
 
-export function ListingForm({ property }: { property?: Property }) {
+export function ListingForm({ property, csrf }: { property?: Property; csrf: string }) {
   const p = property;
   const existing = useMemo<PropertyImage[]>(() => {
     const list = Array.isArray(p?.images) ? p.images : [];
@@ -150,6 +150,7 @@ export function ListingForm({ property }: { property?: Property }) {
 
   return (
     <form action={saveListingAction} className="space-y-5">
+      <input type="hidden" name="csrf" value={csrf} />
       {p ? <input type="hidden" name="id" value={String(p.id)} /> : null}
 
       <Card title="Basics" description="The headline information visitors see first.">

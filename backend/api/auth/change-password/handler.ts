@@ -4,7 +4,7 @@ import { rateLimit } from "@backend/server/rateLimit";
 import { changePassword, getCurrentUser, setUserSessionCookie } from "@backend/server/users";
 
 export async function handleChangePasswordPost(req: Request) {
-  const user = getCurrentUser();
+  const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ ok: false, errors: { form: "Please sign in to continue." } }, { status: 401 });
   }
@@ -30,7 +30,7 @@ export async function handleChangePasswordPost(req: Request) {
     return NextResponse.json({ ok: false, errors: (result as any).errors }, { status: 422 });
   }
 
-  setUserSessionCookie(result.user);
+  await setUserSessionCookie(result.user);
   audit("user.password.change", { userId: user.id, email: user.email });
   return NextResponse.json({ ok: true });
 }

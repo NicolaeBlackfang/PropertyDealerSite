@@ -2,8 +2,9 @@ import { requireAdmin } from "@backend/server/auth";
 import { loadSettings } from "@backend/server/data";
 import { SettingsTabs } from "@/components/admin/SettingsTabs";
 
-export default function AdminSettingsPage({ searchParams }: { searchParams: { saved?: string } }) {
-  requireAdmin();
+export default async function AdminSettingsPage(props: { searchParams: Promise<{ saved?: string }> }) {
+  const searchParams = await props.searchParams;
+  const admin = await requireAdmin();
   const settings = loadSettings();
   return (
     <main className="space-y-5">
@@ -13,7 +14,7 @@ export default function AdminSettingsPage({ searchParams }: { searchParams: { sa
         <p className="mt-1 text-sm text-slate-500">Manage branding, contact details, and page content.</p>
       </div>
       {searchParams.saved ? <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">Settings saved.</p> : null}
-      <SettingsTabs settings={settings} />
+      <SettingsTabs settings={settings} csrf={admin.csrf} />
     </main>
   );
 }

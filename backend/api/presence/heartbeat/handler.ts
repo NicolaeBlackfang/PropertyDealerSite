@@ -4,7 +4,7 @@ import { markOffline, touchPresence } from "@backend/server/presence";
 import { rateLimit } from "@backend/server/rateLimit";
 
 export async function handlePresencePost(req: Request) {
-  const user = getCurrentUser();
+  const user = await getCurrentUser();
   if (!user) return NextResponse.json({ ok: false }, { status: 401 });
 
   const rl = rateLimit(`presence:${user.id}`, { windowMs: 10 * 1000, max: 6 });

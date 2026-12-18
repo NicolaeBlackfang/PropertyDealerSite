@@ -8,10 +8,10 @@ import Link from "next/link";
 
 export const metadata = { title: "Services" };
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
   const settings = loadSettings();
-  const user = getCurrentUser();
-  const lang = getLang();
+  const user = await getCurrentUser();
+  const lang = await getLang();
   const services = (settings.services || []).filter((s) => s?.title && s?.description);
   const emptyWhatsapp = whatsappLink(settings.whatsappNumber, "Hello, I would like to know about your services.");
   const ctaWhatsapp = whatsappLink(settings.whatsappNumber, "Hello, I need help with a property service.");

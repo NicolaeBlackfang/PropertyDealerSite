@@ -60,6 +60,8 @@ CONTACT_EMAIL=
 
 Raw `X-Forwarded-For` is never trusted by default. The resolved address is only used to derive a one-way in-memory key for rate limiting; it is not stored or displayed.
 
+Admin sign-in uses only the configured email/password — no OTP, email code, or authenticator app. Choose a long, unique password. All admin mutations require a signed per-session CSRF token plus same-origin checks, and cookies are `httpOnly`, `SameSite=Lax`, and `Secure` in production.
+
 Build and create the service:
 
 ```bash

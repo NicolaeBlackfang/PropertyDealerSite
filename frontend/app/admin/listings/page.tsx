@@ -3,8 +3,11 @@ import { requireAdmin } from "@backend/server/auth";
 import { loadProperties } from "@backend/server/data";
 import { ListingsTable } from "@/components/admin/ListingsTable";
 
-export default function AdminListingsPage({ searchParams }: { searchParams: { saved?: string; deleted?: string; error?: string } }) {
-  requireAdmin();
+export default async function AdminListingsPage(
+  props: { searchParams: Promise<{ saved?: string; deleted?: string; error?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const admin = await requireAdmin();
   const properties = [...loadProperties()].sort((a, b) => Number(b.id) - Number(a.id));
   const available = properties.filter((p) => p.status === "available").length;
   return (
@@ -24,7 +27,7 @@ export default function AdminListingsPage({ searchParams }: { searchParams: { sa
       {searchParams.deleted ? <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">Listing deleted.</p> : null}
       {searchParams.error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{searchParams.error}</p> : null}
 
-      <ListingsTable properties={properties} />
+      <ListingsTable properties={properties} csrf={admin.csrf} />
     </main>
   );
 }

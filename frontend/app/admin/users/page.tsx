@@ -20,8 +20,8 @@ function formatSeen(value?: string) {
   }
 }
 
-export default function AdminUsersPage() {
-  requireAdmin();
+export default async function AdminUsersPage() {
+  await requireAdmin();
   const users = loadUsers();
   const rows = users.map((user) => {
     const presence = getPresence(user.id);

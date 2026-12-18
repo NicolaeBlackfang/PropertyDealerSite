@@ -13,8 +13,8 @@ function display(value: unknown, fallback = "Not set") {
 }
 
 /** Admin-only operational summary. Shows booleans/labels only, never secret values. */
-export default function DeploymentPage() {
-  requireAdmin();
+export default async function DeploymentPage() {
+  await requireAdmin();
   const env = process.env;
   const settings = loadSettings();
   const sessionSecretCustom = present(env.SESSION_SECRET) && !/^(dev-|change-me|demo|secret$)/i.test(String(env.SESSION_SECRET));

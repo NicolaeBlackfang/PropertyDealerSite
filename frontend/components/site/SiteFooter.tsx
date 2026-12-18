@@ -52,7 +52,11 @@ export function SiteFooter({ settings, lang = "en" }: { settings: Settings; lang
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col gap-3 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} {settings.siteName}. All rights reserved.</p>
-          <p>Built for trust and clarity.</p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link className="hover:text-white" href="/privacy">Privacy policy</Link>
+            <Link className="hover:text-white" href="/terms">Terms of use</Link>
+            <span>Built for trust and clarity.</span>
+          </p>
         </div>
       </div>
     </footer>

@@ -10,7 +10,7 @@ At a glance:
 
 ## Stack
 
-- Next.js 14 (App Router)
+- Next.js 16 (App Router, webpack build)
 - React 18 + TypeScript
 - Tailwind CSS
 - JSON file storage in `backend/data/`
@@ -26,7 +26,7 @@ frontend/
   components/      UI components (site, auth, admin, account)
   styles/          Global Tailwind styles
   public/          Static assets and uploaded property images
-  middleware.ts    Security headers
+  proxy.ts         Security headers and cross-site write rejection
   package.json     Next.js app scripts/dependencies
 
 backend/
@@ -60,21 +60,28 @@ npm run dev
 - Site: http://localhost:3000
 - Admin: http://localhost:3000/admin/login
 - Local admin credentials come from `frontend/.env` (see `frontend/.env.example`). Change the default email/password before exposing the site.
+- Admin sign-in uses only the configured email and password — no OTP, email code, or authenticator app. Use a long, unique password; admin mutations remain protected by CSRF and same-origin checks.
 - Public contact details are intentionally blank in the shipped data. Add **business** phone/email/WhatsApp/address later in **Admin → Site settings**; personal details are not included in the repository.
 
 ## Accounts and inquiries
 
 Visitors can create an account from `/signup`:
 
-1. Name, email, phone (optional), and password.
+1. Name, email, phone (optional), password, and explicit acceptance of the privacy policy and terms.
 2. A 6-digit verification code is issued. In local development the code is shown in the UI because no SMTP server is configured; it is never printed to the server console or written to audit logs.
-3. The account is created and signed in after the code is verified.
+3. The account is created and signed in after the code is verified, with the consent timestamp saved on the account.
 
 Sign-in (`/signin`) uses email and password without a verification code. Two-step verification applies to signup only.
 
 If a password is forgotten, `/forgot-password` issues a 6-digit reset code and `/reset-password` sets a new password. Codes expire after 10 minutes, allow five attempts, and have a 30-second resend cooldown. The confirmation is the same whether or not the email exists. Signed-in users can also change their password from `/account`. Either flow records `passwordChangedAt`, so older sessions stop working immediately.
 
-An account is required to send an inquiry. The `/api/contact` endpoint enforces this on the server, and signed-in users can see their inquiry history at `/account`. Prefilled name, email, and phone make the form faster while keeping ownership tied to the account.
+An account is required to send an inquiry. The `/api/contact` endpoint enforces this on the server, and signed-in users can see their inquiry history at `/account`. Prefilled name, email, and phone make the form faster while keeping ownership tied to the account. The inquiry form also requires explicit privacy-policy consent, which is stored on the inquiry.
+
+### Privacy and data rights
+
+`/privacy` and `/terms` are public, config-driven pages. Edit their text in **Admin → Site settings → Legal**; blank lines separate paragraphs.
+
+Signed-in users can download their account data as JSON from **/account → Your data** (`GET /api/account/export`). The export includes account details, consent timestamp, inquiries, favourites, activity logs, and any deletion requests. The same panel can submit a deletion request (`POST /api/account/delete-request`); requests appear in **Admin → Privacy requests** for review and status updates. Deletion is a manual owner action, not an automatic account wipe.
 
 ### About page content
 
@@ -164,6 +171,7 @@ Local development returns signup and reset codes in the UI only. Before producti
 | `backend/data/notifications.json` | Local notification outbox (ignored by git) |
 | `backend/data/presence.json` | Latest heartbeat timestamps for the user control board (ignored by git) |
 | `backend/data/user-logs.json` | Per-user activity logs, kept 15 days (ignored by git) |
+| `backend/data/delete-requests.json` | Customer account deletion requests (ignored by git) |
 
 Backups are written to the OS temp directory by default (`/tmp/property-site-backups` on Linux, override with `BACKUP_DIR`).
 
@@ -178,6 +186,10 @@ Copy `frontend/.env.example` to `frontend/.env` and set values. Important keys:
 - `NOTIFICATION_WEBHOOK_URL` (optional external delivery for the notification outbox)
 - SMTP/DB/Cloudinary placeholders are present for future wiring
 - `IP_TRUST_MODE` and `TRUST_PROXY_HOPS` control the in-memory rate-limit key; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+## CI checks
+
+`.github/workflows/ci.yml` runs dependency audit, root/frontend typechecks, the production build, browser-bundle privacy check, and Playwright smoke/security tests against a started production server. Start the app separately for local runs; see `frontend/tests/README.md`. Workflow files require a GitHub token with `workflow` scope to push; if the current publishing token lacks it, keep them local until credentials are updated.
 
 ## Licence
 
@@ -199,13 +211,15 @@ After pushing the tag, create the release with `gh release create v0.3.0 --title
 ## Security notes
 
 - Admin and user sessions use separate signed `httpOnly` cookies (`adm`, `usr`).
+- Admin sign-in uses a single email/password check; every admin mutation checks a signed session CSRF token and same-origin headers.
+- Cross-site state changes are rejected at the edge by `frontend/proxy.ts`; all API/action writes require a same-origin request.
 - Passwords are hashed with Node `scrypt` (no plain-text passwords stored).
 - Signup verification codes are HMAC-hashed with expiry and attempt limits.
 - Customer inquiry access is ownership-checked by user ID/email.
 - Inquiries and signup endpoints are rate-limited with in-memory, per-process counters (Redis is required before running multiple servers).
 - No IP address is stored, displayed, or written to logs; only a one-way transient key is used for throttling.
 - Image and video uploads are validated by size/type and magic bytes.
-- Security headers are set in `frontend/middleware.ts`.
+- Security headers are set in `frontend/proxy.ts` (Next.js 16 middleware convention).
 - No secrets are committed; `.env` files are ignored. `npm run check:privacy` scans browser bundles for leaked personal/secret values after a build.
 
 ## Scripts
@@ -219,4 +233,7 @@ npm run start
 npm run format
 npm run format:check
 npm run check:privacy   # after build: scans browser bundles for leaked personal/secret values
+npm run test:e2e        # Playwright smoke/security tests; start the app first
 ```
+
+Playwright Chromium must be installed once with `npx playwright install chromium`. The admin smoke test reads credentials from `frontend/.env` or process env and signs in with email/password only.

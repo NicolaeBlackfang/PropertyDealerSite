@@ -51,6 +51,7 @@ export function InquiryForm({
     if (!/^(\+?880|0)?1[3-9]\d{8}$/.test(phone)) e.phone = "Enter a valid Bangladeshi mobile number (e.g. 01XXXXXXXXX).";
     if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) e.email = "Enter a valid email address.";
     if (!data.message || data.message.trim().length < 10) e.message = "Message should be at least 10 characters.";
+    if (data.consent !== "on") e.consent = "Please accept the privacy policy before sending.";
     return e;
   }
 
@@ -115,9 +116,14 @@ export function InquiryForm({
         <textarea id="inq-message" name="message" rows={4} className="field resize-y" placeholder="Tell us what you’re looking for (area, budget, property type)..." required />
         {errors.message ? <p className="error-text">{errors.message}</p> : null}
       </div>
+      <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
+        <input name="consent" type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand" />
+        <span>I agree to the <Link href="/privacy" target="_blank" className="font-medium text-brand hover:underline">privacy policy</Link> and agree to be contacted about this inquiry.</span>
+      </label>
+      {errors.consent ? <p className="error-text">{errors.consent}</p> : null}
       <button type="submit" className="btn-primary w-full" disabled={status.type === "loading"}>{status.type === "loading" ? "Sending..." : "Send inquiry"}</button>
       <p role="status" aria-live="polite" className={`min-h-[1.25rem] text-sm ${status.type === "error" ? "text-red-600" : status.type === "success" ? "text-green-700" : "text-slate-600"}`}>{status.text}</p>
-      <p className="text-xs text-slate-500">By sending, you agree to be contacted about this inquiry. View it anytime in <Link href="/account" className="font-medium text-brand hover:text-brand-dark">your account</Link>.</p>
+      <p className="text-xs text-slate-500">View your inquiry anytime in <Link href="/account" className="font-medium text-brand hover:text-brand-dark">your account</Link>.</p>
     </form>
   );
 }

@@ -8,10 +8,10 @@ import { whatsappLink } from "@shared/format";
 
 export const metadata = { title: "About" };
 
-export default function AboutPage() {
+export default async function AboutPage() {
   const settings = loadSettings();
-  const user = getCurrentUser();
-  const lang = getLang();
+  const user = await getCurrentUser();
+  const lang = await getLang();
   const paragraphs = String(settings.aboutText || "").split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
   const phone = String(settings.phone || "").trim();
   const whatsapp = whatsappLink(settings.whatsappNumber, "Hello, I would like to know more about your services.");

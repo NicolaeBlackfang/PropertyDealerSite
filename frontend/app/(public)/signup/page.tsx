@@ -14,11 +14,12 @@ function safeNext(value: unknown) {
   return next.startsWith("/") && !next.startsWith("//") ? next.slice(0, 300) : "/account";
 }
 
-export default function SignUpPage({ searchParams }: { searchParams: { next?: string } }) {
-  const user = getCurrentUser();
+export default async function SignUpPage(props: { searchParams: Promise<{ next?: string }> }) {
+  const searchParams = await props.searchParams;
+  const user = await getCurrentUser();
   if (user) redirect("/account");
   const settings = loadSettings();
-  const lang = getLang();
+  const lang = await getLang();
   const next = safeNext(searchParams.next);
 
   return (

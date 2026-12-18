@@ -21,7 +21,7 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export function ListingsTable({ properties }: { properties: Property[] }) {
+export function ListingsTable({ properties, csrf }: { properties: Property[]; csrf: string }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
   const [status, setStatus] = useState("all");
@@ -151,6 +151,7 @@ export function ListingsTable({ properties }: { properties: Property[] }) {
                         }}
                       >
                         <input type="hidden" name="id" value={String(p.id)} />
+                        <input type="hidden" name="csrf" value={csrf} />
                         <button className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50" type="submit">
                           Delete
                         </button>

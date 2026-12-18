@@ -10,10 +10,10 @@ import { getCurrentUser } from "@backend/server/users";
 export const metadata = { title: "Forgot password" };
 export const dynamic = "force-dynamic";
 
-export default function ForgotPasswordPage() {
-  if (getCurrentUser()) redirect("/account");
+export default async function ForgotPasswordPage() {
+  if (await getCurrentUser()) redirect("/account");
   const settings = loadSettings();
-  const lang = getLang();
+  const lang = await getLang();
 
   return (
     <>

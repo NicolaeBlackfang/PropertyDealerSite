@@ -14,6 +14,14 @@ export function slugify(text: string) {
   );
 }
 
+export function hasConsent(value: unknown) {
+  if (value === true) return true;
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return text === "on" || text === "true" || text === "yes" || text === "1";
+}
+
 export function isValidHttpUrl(value: string) {
   if (!value) return true;
   try {

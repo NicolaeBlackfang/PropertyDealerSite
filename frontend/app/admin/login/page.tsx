@@ -17,8 +17,9 @@ function StatCard({ label, value, hint, icon, className }: { label: string; valu
   );
 }
 
-export default async function AdminLoginPage({ searchParams }: { searchParams: { error?: string } }) {
-  const session = getSession();
+export default async function AdminLoginPage(props: { searchParams: Promise<{ error?: string }> }) {
+  const searchParams = await props.searchParams;
+  const session = await getSession();
   if (session) redirect("/admin/dashboard");
 
   const settings = loadSettings();

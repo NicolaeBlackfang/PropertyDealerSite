@@ -19,6 +19,7 @@ export const FILES = {
   notifications: path.join(DATA_DIR, "notifications.json"),
   presence: path.join(DATA_DIR, "presence.json"),
   userLogs: path.join(DATA_DIR, "user-logs.json"),
+  deleteRequests: path.join(DATA_DIR, "delete-requests.json"),
 };
 
 function ensureDir(dir: string) {

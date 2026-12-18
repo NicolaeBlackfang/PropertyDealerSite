@@ -52,6 +52,14 @@ export async function recordUserLog(userId: string, event: string, details: Reco
   });
 }
 
+export function readAllUserLogs(userId: string): UserActivityEntry[] {
+  const id = safeText(userId, 80);
+  return (loadStore()[id] || [])
+    .map(normalizeEntry)
+    .filter((row) => withinRetention(row))
+    .slice(0, MAX_ENTRIES_PER_USER);
+}
+
 export type UserLogPage = {
   entries: UserActivityEntry[];
   total: number;

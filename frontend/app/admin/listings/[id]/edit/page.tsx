@@ -4,8 +4,9 @@ import { requireAdmin } from "@backend/server/auth";
 import { loadProperties } from "@backend/server/data";
 import { ListingForm } from "@/components/admin/ListingForm";
 
-export default function EditListingPage({ params }: { params: { id: string } }) {
-  requireAdmin();
+export default async function EditListingPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const admin = await requireAdmin();
   const property = loadProperties().find((p) => String(p.id) === params.id);
   if (!property) notFound();
   return (
@@ -22,7 +23,7 @@ export default function EditListingPage({ params }: { params: { id: string } }) 
           Preview on site ↗
         </Link>
       </div>
-      <ListingForm property={property} />
+      <ListingForm property={property} csrf={admin.csrf} />
     </main>
   );
 }

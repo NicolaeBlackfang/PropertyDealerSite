@@ -1,5 +1,5 @@
 import { FILES, readJson, writeJson, updateJson } from "./store";
-import { isValidHttpUrl, safeText, slugify } from "../../shared/text";
+import { hasConsent, isValidHttpUrl, safeText, slugify } from "../../shared/text";
 import { toGoogleMapsEmbedUrl } from "../../shared/maps";
 import { stableImageId, uid } from "./ids";
 import type { Inquiry, InquiryMessage, Property, PropertyDetail, PropertyImage, PropertyMedia, Settings } from "../../shared/types";
@@ -33,6 +33,8 @@ export function loadSettings(): Settings {
     logoUrl: safeText(file.logoUrl, 1000) || "",
     googleMapsEmbedUrl: toGoogleMapsEmbedUrl(pick(file.googleMapsEmbedUrl, env.GOOGLE_MAPS_EMBED_URL, "", 2000)),
     aboutText: safeText(file.aboutText, 20000) || "",
+    privacyText: safeText(file.privacyText, 30000) || "",
+    termsText: safeText(file.termsText, 30000) || "",
     services: Array.isArray(file.services) ? file.services.map((s: any) => ({ title: safeText(s?.title, 80), description: safeText(s?.description, 400) })).filter((s) => s.title || s.description) : [],
   };
 }
@@ -262,6 +264,8 @@ export async function createInquiry(body: any, meta: { userAgent?: string; userI
   if (message.length < 10) errors.message = "Message should be at least 10 characters.";
   if (message.length > 4000) errors.message = "Message is too long.";
   if (propertySlug.length > 120) errors.propertySlug = "Invalid property reference.";
+  const consentAt = hasConsent(body.consent) ? new Date().toISOString() : "";
+  if (!consentAt) errors.consent = "Please accept the privacy policy before sending an inquiry.";
   const linkCount = (message.match(/https?:\/\/|www\./gi) || []).length;
   if (linkCount > 2) errors.message = "Please remove extra links from your message.";
   if (Object.keys(errors).length) return { errors };
@@ -279,6 +283,7 @@ export async function createInquiry(body: any, meta: { userAgent?: string; userI
     unreadForAdmin: 1,
     unreadForCustomer: 0,
     adminDeletedAt: null,
+    consentAt,
     meta: { userAgent: safeText(meta.userAgent || "", 300) || null, userId: safeText(meta.userId || "", 80) || null },
   };
   const firstMessage: InquiryMessage = {

@@ -9,6 +9,7 @@ const TABS = [
   { key: "contact", label: "Contact", hint: "Phone, email, address" },
   { key: "about", label: "About page", hint: "Story and description" },
   { key: "services", label: "Services", hint: "Up to six service cards" },
+  { key: "legal", label: "Legal", hint: "Privacy and terms" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -52,13 +53,14 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-export function SettingsTabs({ settings }: { settings: Settings }) {
+export function SettingsTabs({ settings, csrf }: { settings: Settings; csrf: string }) {
   const [tab, setTab] = useState<TabKey>("site");
   const services = [...(settings.services || []), { title: "", description: "" }, { title: "", description: "" }, { title: "", description: "" }].slice(0, 6);
   const filled = (settings.services || []).filter((s) => s.title && s.description).length;
 
   return (
     <form action={saveSettingsAction} className="space-y-5">
+      <input type="hidden" name="csrf" value={csrf} />
       <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
         <aside className="mb-4 lg:mb-0">
           <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm lg:flex-col lg:overflow-visible">
@@ -180,6 +182,21 @@ export function SettingsTabs({ settings }: { settings: Settings }) {
                     </div>
                   </div>
                 ))}
+              </div>
+            </Section>
+          </div>
+
+          <div className={tab === "legal" ? "space-y-5" : "hidden"}>
+            <Section title="Legal pages" description="Shown at /privacy and /terms. Blank lines separate paragraphs.">
+              <div className="space-y-5">
+                <div>
+                  <label className="label" htmlFor="privacyText">Privacy policy</label>
+                  <textarea id="privacyText" name="privacyText" rows={14} className="field resize-y" defaultValue={settings.privacyText} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="termsText">Terms of use</label>
+                  <textarea id="termsText" name="termsText" rows={14} className="field resize-y" defaultValue={settings.termsText} />
+                </div>
               </div>
             </Section>
           </div>

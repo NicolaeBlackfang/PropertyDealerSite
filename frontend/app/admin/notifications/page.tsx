@@ -25,8 +25,11 @@ const statusStyles: Record<string, string> = {
   failed: "bg-rose-50 text-rose-700 ring-rose-200",
 };
 
-export default function NotificationsPage({ searchParams }: { searchParams: { deleted?: string; cleared?: string; error?: string } }) {
-  requireAdmin();
+export default async function NotificationsPage(
+  props: { searchParams: Promise<{ deleted?: string; cleared?: string; error?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const admin = await requireAdmin();
   const notifications = listNotifications(200);
 
   return (
@@ -66,7 +69,7 @@ export default function NotificationsPage({ searchParams }: { searchParams: { de
             <h2 className="font-semibold text-slate-900">{notifications.length} messages</h2>
             <p className="text-xs text-slate-500">Newest first · last 200 records</p>
           </div>
-          {notifications.length ? <ClearNotificationsButton /> : null}
+          {notifications.length ? <ClearNotificationsButton csrf={admin.csrf} /> : null}
         </div>
         {notifications.length ? (
           <ul className="divide-y divide-slate-100">
@@ -78,7 +81,7 @@ export default function NotificationsPage({ searchParams }: { searchParams: { de
                     {item.status}
                   </span>
                   <span className="text-xs text-slate-400">· {item.channel} · {formatDate(item.createdAt)}</span>
-                  <span className="ml-auto"><DeleteNotificationButton id={item.id} /></span>
+                  <span className="ml-auto"><DeleteNotificationButton id={item.id} csrf={admin.csrf} /></span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">To: {item.to || "team"}{item.error ? ` · Error: ${item.error}` : ""}</p>
                 <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-sans text-xs text-slate-600">{item.body}</pre>
