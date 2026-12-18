@@ -137,7 +137,7 @@ sudo -u property npm --prefix /srv/property-site/frontend run build
 sudo systemctl restart property-site
 ```
 
-Keep the previous git commit hash noted before an update so you can `git checkout <hash>` and rebuild if needed. `.env` is git-ignored and survives updates.
+Keep the previous git commit hash noted before an update so you can `git checkout <hash>` and rebuild if needed. `.env` is git-ignored and survives updates. After a successful deploy, push a `v*` tag to create a GitHub Release with the changes for that deploy (see the README's "Releases and packages" section).
 
 ### Files, permissions, backups
 

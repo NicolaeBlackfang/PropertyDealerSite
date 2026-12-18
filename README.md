@@ -2,6 +2,12 @@
 
 A property dealer website built with **Next.js App Router, React, and TypeScript**. It includes public listing pages, an account system, a gated inquiry flow, and an admin panel.
 
+At a glance:
+
+- **Deployment:** single server (JSON files + local uploads). Read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before scaling to multiple servers.
+- **Licence:** [LICENSE](LICENSE) — all rights reserved.
+- **Versioned changes:** [GitHub Releases](https://github.com/NicolaeBlackfang/PropertyDealerSite/releases) are generated from `v*` tags.
+
 ## Stack
 
 - Next.js 14 (App Router)
@@ -69,6 +75,10 @@ Sign-in (`/signin`) uses email and password without a verification code. Two-ste
 If a password is forgotten, `/forgot-password` issues a 6-digit reset code and `/reset-password` sets a new password. Codes expire after 10 minutes, allow five attempts, and have a 30-second resend cooldown. The confirmation is the same whether or not the email exists. Signed-in users can also change their password from `/account`. Either flow records `passwordChangedAt`, so older sessions stop working immediately.
 
 An account is required to send an inquiry. The `/api/contact` endpoint enforces this on the server, and signed-in users can see their inquiry history at `/account`. Prefilled name, email, and phone make the form faster while keeping ownership tied to the account.
+
+### About page content
+
+The public `/about` page is config-driven: its paragraphs come from `aboutText` in `backend/data/settings.json`, and blank lines separate paragraphs. Edit it in **Admin → Site settings → About page** to change the copy without a code deploy. The shipped copy is generic business text; personal details are not included.
 
 ### User control board and activity logs
 
@@ -152,6 +162,8 @@ Local development returns signup and reset codes in the UI only. Before producti
 | `backend/data/favorites.json` | Per-user saved property slugs (ignored by git) |
 | `backend/data/views.json` | Property view counters (ignored by git) |
 | `backend/data/notifications.json` | Local notification outbox (ignored by git) |
+| `backend/data/presence.json` | Latest heartbeat timestamps for the user control board (ignored by git) |
+| `backend/data/user-logs.json` | Per-user activity logs, kept 15 days (ignored by git) |
 
 Backups are written to the OS temp directory by default (`/tmp/property-site-backups` on Linux, override with `BACKUP_DIR`).
 
@@ -165,6 +177,24 @@ Copy `frontend/.env.example` to `frontend/.env` and set values. Important keys:
 - `DEPLOYMENT_ID`, `DATA_REGION` (optional descriptive labels, never secrets or user locations)
 - `NOTIFICATION_WEBHOOK_URL` (optional external delivery for the notification outbox)
 - SMTP/DB/Cloudinary placeholders are present for future wiring
+- `IP_TRUST_MODE` and `TRUST_PROXY_HOPS` control the in-memory rate-limit key; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+## Licence
+
+All rights reserved. See [LICENSE](LICENSE). This repository is **not** open source: no copying, redistribution, or derivative works are permitted without written permission from the copyright holder.
+
+## Releases and packages
+
+Create a versioned release by pushing a tag:
+
+```bash
+git tag -a v0.3.0 -m "Release v0.3.0"
+git push origin v0.3.0
+```
+
+`.github/workflows/release.yml` turns each `v*` tag into a GitHub Release with notes generated from the commits since the previous tag. Use releases to record what changed and which commit was deployed on a VPS.
+
+**GitHub Packages is not used.** There is no container image to publish yet, so a package registry would add noise without value. Add a Dockerfile and a GHCR workflow only if the app starts shipping as a container. For one server, a tag, a release note, and the update steps in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) are sufficient.
 
 ## Security notes
 
@@ -172,10 +202,11 @@ Copy `frontend/.env.example` to `frontend/.env` and set values. Important keys:
 - Passwords are hashed with Node `scrypt` (no plain-text passwords stored).
 - Signup verification codes are HMAC-hashed with expiry and attempt limits.
 - Customer inquiry access is ownership-checked by user ID/email.
-- Inquiries and signup endpoints are rate-limited.
+- Inquiries and signup endpoints are rate-limited with in-memory, per-process counters (Redis is required before running multiple servers).
+- No IP address is stored, displayed, or written to logs; only a one-way transient key is used for throttling.
 - Image and video uploads are validated by size/type and magic bytes.
 - Security headers are set in `frontend/middleware.ts`.
-- No secrets are committed; `.env` files are ignored.
+- No secrets are committed; `.env` files are ignored. `npm run check:privacy` scans browser bundles for leaked personal/secret values after a build.
 
 ## Scripts
 
