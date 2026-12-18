@@ -192,7 +192,7 @@ git tag -a v0.3.0 -m "Release v0.3.0"
 git push origin v0.3.0
 ```
 
-`.github/workflows/release.yml` turns each `v*` tag into a GitHub Release with notes generated from the commits since the previous tag. Use releases to record what changed and which commit was deployed on a VPS.
+After pushing the tag, create the release with `gh release create v0.3.0 --title v0.3.0 --generate-notes`; notes are generated from commits since the previous release. An automated tag-triggered workflow can be added later if your publishing credentials allow workflow files. Use releases to record what changed and which commit was deployed on a VPS.
 
 **GitHub Packages is not used.** There is no container image to publish yet, so a package registry would add noise without value. Add a Dockerfile and a GHCR workflow only if the app starts shipping as a container. For one server, a tag, a release note, and the update steps in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) are sufficient.
 
