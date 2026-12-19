@@ -20,6 +20,7 @@ import { safeText } from "@shared/text";
 import { toGoogleMapsEmbedUrl } from "@shared/maps";
 import { detectImageType, detectVideoType } from "@backend/server/uploads";
 import { clearNotifications, deleteNotification, notifyAdminReply } from "@backend/server/notifications";
+import { notifySavedSearchesForProperty } from "@backend/server/savedSearches";
 import { updateDeleteRequestStatus } from "@backend/server/privacy";
 import { UPLOADS_DIR } from "@backend/server/config";
 import { clientRateKey } from "@backend/server/request";
@@ -166,6 +167,7 @@ export async function saveListingAction(formData: FormData) {
   const videos = normalizePropertyMedia([...keptVideos, ...uploadedVideos], data.title);
   const floorPlans = normalizePropertyImages([...keptPlans, ...uploadedPlans], `${data.title} floor plan`);
 
+  let savedProperty: any = null;
   if (existing) {
     const idx = properties.findIndex((p) => p.id === existing.id);
     const merged = { ...existing, ...data, images, videos, floorPlans, updatedAt: new Date().toISOString() };
@@ -173,6 +175,7 @@ export async function saveListingAction(formData: FormData) {
     properties[idx] = merged as any;
     saveProperties(properties);
     savedId = merged.id;
+    savedProperty = merged;
     audit("admin.listing.update", { id: merged.id, slug: merged.slug, media: { images: images.length, videos: videos.length, floorPlans: floorPlans.length } });
   } else {
     const prop: any = {
@@ -188,7 +191,16 @@ export async function saveListingAction(formData: FormData) {
     properties.push(prop);
     saveProperties(properties);
     savedId = prop.id;
+    savedProperty = prop;
     audit("admin.listing.create", { id: prop.id, slug: prop.slug });
+  }
+
+  if (savedProperty && (savedProperty.status || "available") !== "hidden") {
+    try {
+      await notifySavedSearchesForProperty(savedProperty, loadSettings());
+    } catch {
+      // notifications are best-effort; listing save should still succeed
+    }
   }
 
   const removedMedia = [...removedImages, ...removedVideos, ...removedPlans];

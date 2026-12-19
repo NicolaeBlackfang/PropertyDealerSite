@@ -33,6 +33,7 @@ backend/data/notifications.json
 backend/data/presence.json
 backend/data/user-logs.json
 backend/data/delete-requests.json
+backend/data/saved-searches.json
 
 # Test output
 playwright-report/

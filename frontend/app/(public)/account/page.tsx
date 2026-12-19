@@ -10,9 +10,11 @@ import { InquiryThreads } from "@/components/account/InquiryThreads";
 import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 import { PrivacyControls } from "@/components/account/PrivacyControls";
 import { AccountTabs } from "@/components/account/AccountTabs";
+import { SavedSearchesList } from "@/components/account/SavedSearchesList";
 import { inquiryDeleteAfter, loadProperties, loadSettings, loadUserInquiries } from "@backend/server/data";
 import { getFavorites } from "@backend/server/favorites";
 import { getLang } from "@backend/server/language";
+import { listSavedSearches } from "@backend/server/savedSearches";
 import { getCurrentUser } from "@backend/server/users";
 import { t } from "@shared/i18n";
 
@@ -40,6 +42,7 @@ export default async function AccountPage(props: { searchParams?: Promise<{ tab?
   const propertyBySlug = new Map(properties.map((p) => [p.slug, p]));
   const favoriteSlugs = getFavorites(user.id);
   const saved = favoriteSlugs.map((slug) => propertyBySlug.get(slug)).filter(Boolean) as typeof properties;
+  const savedSearches = listSavedSearches(user.id);
   const unreadCount = inquiries.reduce((total, i) => total + (i.unreadForCustomer || 0), 0);
   const initial = (user.name || user.email || "?").trim().charAt(0).toUpperCase();
   const threads = inquiries.map((inquiry) => {
@@ -81,6 +84,8 @@ export default async function AccountPage(props: { searchParams?: Promise<{ tab?
           </div>
         )}
       </section>
+
+      <SavedSearchesList initial={savedSearches} lang={lang} />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">

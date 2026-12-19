@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { PropertyCard } from "@/components/site/PropertyCard";
 import { PropertyMap } from "@/components/site/PropertyMap";
 import { CompareBar } from "@/components/site/CompareBar";
+import { SaveSearchButton } from "@/components/site/SaveSearchButton";
 import {
   filterProperties,
   loadProperties,
@@ -18,6 +19,7 @@ import { getCurrentUser } from "@backend/server/users";
 import { t } from "@shared/i18n";
 
 export const metadata = { title: "Properties" };
+export const dynamic = "force-dynamic";
 
 const PROPERTIES_PER_PAGE = 9;
 
@@ -137,6 +139,7 @@ export default async function PropertiesPage(
                       {tr("common.clearAll")}
                     </Link>
                   ) : null}
+                  <SaveSearchButton filters={f} signedIn={Boolean(user)} lang={lang} />
                   <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" aria-label={tr("properties.gridView")}>
                     <Link
                       href={hrefWith({ view: null, page: null })}

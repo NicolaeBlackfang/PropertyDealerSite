@@ -126,6 +126,27 @@ export type DeleteRequest = {
   note?: string;
 };
 
+export type SavedSearchFilters = {
+  purpose?: string;
+  type?: string;
+  location?: string;
+  min?: number;
+  max?: number;
+  hasMap?: boolean;
+  sort?: string;
+};
+
+export type SavedSearch = {
+  id: string;
+  userId: string;
+  name: string;
+  filters: SavedSearchFilters;
+  createdAt: string;
+  updatedAt?: string;
+  lastNotifiedAt?: string;
+  notifiedPropertySlugs?: string[];
+};
+
 export type NotificationChannel = "email" | "whatsapp" | "webhook";
 export type Notification = {
   id: string;

@@ -3,7 +3,7 @@ import { NOTIFICATION_WEBHOOK_URL, NODE_ENV } from "./config";
 import { uid } from "./ids";
 import { safeText } from "../../shared/text";
 import { whatsappLink } from "../../shared/format";
-import type { Inquiry, Notification, NotificationChannel, Settings } from "../../shared/types";
+import type { Inquiry, Notification, NotificationChannel, Property, SavedSearch, Settings } from "../../shared/types";
 
 function loadNotifications(): Notification[] {
   const list = readJson<Notification[]>(FILES.notifications, []);
@@ -146,4 +146,19 @@ export async function notifyCustomerReply(inquiry: Inquiry, settings: Settings, 
   return Promise.all([
     queue({ type: "inquiry.customer_reply", channel: "email", to: settings.email || "admin", subject, body }),
   ]);
+}
+
+export async function notifySavedSearchMatch(search: SavedSearch, property: Property, settings: Pick<Settings, "siteName" | "siteUrl">, toEmail: string) {
+  const base = (settings.siteUrl || "http://localhost:3000").replace(/\/$/, "");
+  const link = `${base}/properties/${encodeURIComponent(property.slug)}`;
+  const subject = `${settings.siteName || "Property update"}: new match for "${search.name}"`;
+  const body = `A property matching your saved search "${search.name}" is now available.\n\n${property.title}\n${property.location || ""}\n${property.price ? `Price: ${property.price}` : ""}\n\nView property: ${link}\nManage saved searches: ${base}/account?tab=dealing`;
+  return queue({
+    type: "saved_search.match",
+    channel: "email",
+    to: toEmail,
+    subject,
+    body,
+    meta: { searchId: search.id, propertySlug: property.slug },
+  });
 }

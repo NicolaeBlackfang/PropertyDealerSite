@@ -1,4 +1,5 @@
 import type { Lang } from "./types";
+export type { Lang };
 
 export const LANG_COOKIE = "lang";
 export const LANGUAGES: { code: Lang; label: string; native: string }[] = [
@@ -99,6 +100,15 @@ const en: Record<string, string> = {
   "compare.selected": "selected",
   "compare.clear": "Clear comparison",
   "compare.view": "Compare",
+  "savedSearch.save": "Save this search",
+  "savedSearch.saved": "Search saved",
+  "savedSearch.nameLabel": "Search name (optional)",
+  "savedSearch.manage": "Saved searches",
+  "savedSearch.empty": "No saved searches yet. Filter properties and save a search to get notified when a match is listed.",
+  "savedSearch.delete": "Remove",
+  "savedSearch.matches": "See matches",
+  "savedSearch.signIn": "Sign in to save this search",
+  "savedSearch.notifyHint": "We'll queue a notification when a new property matches.",
   "recent.eyebrow": "Your activity",
   "recent.title": "Recently viewed",
   "similar.title": "Similar properties",
@@ -119,6 +129,7 @@ const en: Record<string, string> = {
   "account.accountDetails": "Account details",
   "account.passwordTitle": "Change password",
   "account.passwordHint": "Keep your account secure. Other sessions will be signed out.",
+  "account.savedSearches": "Saved searches",
   "account.verifiedNote": "Your email was verified when you signed up. Contact us if you need to update your details.",
   "account.totalInquiries": "Total inquiries",
   "account.unreadReplies": "Unread replies",
@@ -227,6 +238,15 @@ const bn: Record<string, string> = {
   "compare.selected": "নির্বাচিত",
   "compare.clear": "তুলনা মুছুন",
   "compare.view": "তুলনা করুন",
+  "savedSearch.save": "এই সার্চ সংরক্ষণ করুন",
+  "savedSearch.saved": "সার্চ সংরক্ষিত হয়েছে",
+  "savedSearch.nameLabel": "সার্চের নাম (ঐচ্ছিক)",
+  "savedSearch.manage": "সংরক্ষিত সার্চ",
+  "savedSearch.empty": "এখনো কোনো সংরক্ষিত সার্চ নেই। প্রোপার্টি ফিল্টার করে সার্চ সংরক্ষণ করুন, মিল পেলে নোটিফিকেশন পাবেন।",
+  "savedSearch.delete": "মুছুন",
+  "savedSearch.matches": "মিল দেখুন",
+  "savedSearch.signIn": "সার্চ সংরক্ষণ করতে সাইন ইন করুন",
+  "savedSearch.notifyHint": "নতুন প্রোপার্টি মিললে আমরা নোটিফিকেশন পাঠাব।",
   "recent.eyebrow": "আপনার কার্যকলাপ",
   "recent.title": "সাম্প্রতিক দেখা",
   "similar.title": "একই ধরনের প্রোপার্টি",
@@ -247,6 +267,7 @@ const bn: Record<string, string> = {
   "account.accountDetails": "অ্যাকাউন্টের তথ্য",
   "account.passwordTitle": "পাসওয়ার্ড পরিবর্তন",
   "account.passwordHint": "আপনার অ্যাকাউন্ট নিরাপদ রাখুন। অন্য সেশন সাইন আউট হয়ে যাবে।",
+  "account.savedSearches": "সংরক্ষিত সার্চ",
   "account.verifiedNote": "সাইন আপের সময় আপনার ইমেইল যাচাই করা হয়েছে। বিবরণ পরিবর্তন প্রয়োজনে আমাদের সাথে যোগাযোগ করুন।",
   "account.totalInquiries": "মোট অনুসন্ধান",
   "account.unreadReplies": "অপঠিত উত্তর",

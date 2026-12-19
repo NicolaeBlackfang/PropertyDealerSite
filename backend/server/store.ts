@@ -20,6 +20,7 @@ export const FILES = {
   presence: path.join(DATA_DIR, "presence.json"),
   userLogs: path.join(DATA_DIR, "user-logs.json"),
   deleteRequests: path.join(DATA_DIR, "delete-requests.json"),
+  savedSearches: path.join(DATA_DIR, "saved-searches.json"),
 };
 
 function ensureDir(dir: string) {
